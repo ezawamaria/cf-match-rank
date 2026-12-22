@@ -11,6 +11,9 @@
     --title-shadow: 0 6px 20px rgba(43, 91, 255, 0.22);
     --notice-bg: #C6F432;
     --notice-color: #1A2E05;
+    --loose-title: #141B2D;
+    --loose-muted: #8A93A6;
+    --loose-shadow: none;
   }
 
   /* 自定义背景图模式：卡片半透明、标题反白，保证任意背景图上都可读 */
@@ -21,6 +24,9 @@
     --title-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
     --notice-bg: #C6F432;
     --notice-color: #1A2E05;
+    --loose-title: #FFFFFF;
+    --loose-muted: rgba(255, 255, 255, 0.88);
+    --loose-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
   }
 
   html {
@@ -103,6 +109,17 @@
   .site-notice {
     background: var(--notice-bg);
     color: var(--notice-color);
+  }
+
+  /* 直接落在页面背景上的文字：自定义背景图模式下反白，保证可读 */
+  .loose-title {
+    color: var(--loose-title);
+    text-shadow: var(--loose-shadow);
+  }
+
+  .loose-muted {
+    color: var(--loose-muted);
+    text-shadow: var(--loose-shadow);
   }
 }
 

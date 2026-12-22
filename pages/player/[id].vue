@@ -133,8 +133,8 @@ const resultBadge: Record<string, 'win' | 'draw' | 'loss'> = { win: 'win', draw:
     </section>
 
     <div class="flex items-end justify-between mb-3 px-1">
-      <h2 class="display-title text-lg text-ink-900">历史战绩</h2>
-      <span class="num text-xs font-bold text-ink-400">显示 {{ matches.length }} 场</span>
+      <h2 class="display-title text-lg loose-title">历史战绩</h2>
+      <span class="num text-xs font-bold loose-muted">显示 {{ matches.length }} 场</span>
     </div>
 
     <!-- 战绩列表 -->
@@ -158,7 +158,9 @@ const resultBadge: Record<string, 'win' | 'draw' | 'loss'> = { win: 'win', draw:
         </div>
       </article>
 
-      <UiEmpty v-if="matches.length === 0" text="暂无记录" />
+      <div v-if="matches.length === 0" class="surface-card">
+        <UiEmpty text="暂无记录" />
+      </div>
     </div>
   </div>
 
@@ -166,6 +168,6 @@ const resultBadge: Record<string, 'win' | 'draw' | 'loss'> = { win: 'win', draw:
     <UiSkeleton height-class="h-9 w-32" />
     <UiSkeleton height-class="h-36" />
     <UiSkeleton height-class="h-16" />
-    <p class="text-center text-xs font-bold text-ink-400">加载中…</p>
+    <p class="text-center text-xs font-bold loose-muted">加载中…</p>
   </div>
 </template>

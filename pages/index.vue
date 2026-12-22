@@ -48,6 +48,17 @@ const standings = computed(() => {
 
 const groupOptions = computed(() => data.value?.groups ?? []);
 
+/** 站点标题：后台未设置时使用默认名称，避免头部塌陷。 */
+const siteTitle = computed(() => data.value?.settings?.title?.trim() || '网球积分赛');
+
+/** 标题越长字号越小：任意长度都能完整显示，又不会撑爆首屏。 */
+const titleSizeClass = computed(() => {
+  const length = siteTitle.value.length;
+  if (length <= 12) return 'text-[clamp(28px,7.2vw,52px)]';
+  if (length <= 24) return 'text-[clamp(24px,5.6vw,40px)]';
+  return 'text-[clamp(20px,4.4vw,32px)]';
+});
+
 /** 按输入关键字过滤组别候选项。 */
 const filteredGroupOptions = computed(() => {
   const query = groupQuery.value.trim().toLowerCase();
@@ -194,8 +205,8 @@ onBeforeUnmount(() => {
   <div class="mx-auto w-full max-w-3xl px-4 sm:px-6 pt-7 sm:pt-10 pb-16">
     <!-- 页面头部：标题与公告均来自后台设置 -->
     <header v-if="data" class="text-center mb-6 animate-fade-in-down">
-      <h1 class="site-title display-title text-[clamp(28px,7.2vw,52px)] leading-[1.12] break-words line-clamp-2">
-        {{ data.settings.title }}
+      <h1 class="site-title display-title leading-[1.12] break-words text-balance" :class="titleSizeClass">
+        {{ siteTitle }}
       </h1>
       <div
         v-if="data.settings.notice"
