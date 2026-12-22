@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 本文件为页面交互逻辑，所有函数用途均使用中文注释。
 import { onBeforeUnmount, onMounted } from 'vue';
+import { Calendar, ChevronDown, Megaphone } from 'lucide-vue-next';
 import { buildStandings } from '~/shared/utils/ranking';
 import { applySeasonFilter } from '~/shared/utils/season';
 
@@ -47,6 +48,17 @@ const standings = computed(() => {
 
 const groupOptions = computed(() => data.value?.groups ?? []);
 
+/** 站点标题：后台未设置时使用默认名称，避免头部塌陷。 */
+const siteTitle = computed(() => data.value?.settings?.title?.trim() || '网球积分赛');
+
+/** 标题越长字号越小：任意长度都能完整显示，又不会撑爆首屏。 */
+const titleSizeClass = computed(() => {
+  const length = siteTitle.value.length;
+  if (length <= 12) return 'text-[clamp(28px,7.2vw,52px)]';
+  if (length <= 24) return 'text-[clamp(24px,5.6vw,40px)]';
+  return 'text-[clamp(20px,4.4vw,32px)]';
+});
+
 /** 按输入关键字过滤组别候选项。 */
 const filteredGroupOptions = computed(() => {
   const query = groupQuery.value.trim().toLowerCase();
@@ -68,12 +80,12 @@ const displayedStandings = computed(() => {
 });
 
 /** 选择组别并同步输入框文本。 */
-const selectGroup = (group: string) => {
+const selectGroup = (group: string, persist = true) => {
   selectedGroup.value = group;
   groupQuery.value = group;
   showGroupOptions.value = false;
 
-  if (import.meta.client) {
+  if (persist && import.meta.client) {
     localStorage.setItem(SELECTED_GROUP_CACHE_KEY, group);
   }
 };
@@ -147,32 +159,39 @@ const handleOutsideClick = (event: MouseEvent) => {
   showGroupOptions.value = false;
 };
 
-watch(
-  () => groupOptions.value,
-  (groups) => {
-    if (!groups.length) {
-      selectedGroup.value = '';
-      groupQuery.value = '';
+/** 初始化默认组别：优先使用本地缓存（仅在允许读缓存时），否则取首个组别。 */
+const applyDefaultGroup = (groups: string[], useCache: boolean, persist = true) => {
+  if (!groups.length) {
+    selectedGroup.value = '';
+    groupQuery.value = '';
+    return;
+  }
+
+  if (useCache) {
+    const cachedGroup = localStorage.getItem(SELECTED_GROUP_CACHE_KEY) || '';
+    if (cachedGroup && groups.includes(cachedGroup)) {
+      selectGroup(cachedGroup);
       return;
     }
+  }
 
-    if (import.meta.client) {
-      const cachedGroup = localStorage.getItem(SELECTED_GROUP_CACHE_KEY) || '';
-      if (cachedGroup && groups.includes(cachedGroup)) {
-        selectGroup(cachedGroup);
-        return;
-      }
-    }
+  if (!selectedGroup.value || !groups.includes(selectedGroup.value)) {
+    selectGroup(groups[0], persist);
+  }
+};
 
-    if (!selectedGroup.value || !groups.includes(selectedGroup.value)) {
-      selectGroup(groups[0]);
-    }
-  },
-  { immediate: true }
+// 首帧：服务端与客户端都先取首个组别，保证两端渲染一致（避免 hydration 不匹配），且不覆盖本地缓存
+applyDefaultGroup(groupOptions.value, false, false);
+
+// 组别列表后续变化时，重新套用缓存或回退首个组别
+watch(
+  () => groupOptions.value,
+  (groups) => applyDefaultGroup(groups, import.meta.client)
 );
 
-/** 页面挂载后注册全局点击监听。 */
+/** 页面挂载后套用本地缓存的组别，并注册全局点击监听。 */
 onMounted(() => {
+  applyDefaultGroup(groupOptions.value, true);
   document.addEventListener('click', handleOutsideClick);
 });
 
@@ -180,197 +199,112 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('click', handleOutsideClick);
 });
-
-/** 根据后台配置生成页面背景样式。 */
-const bgStyle = computed(() => {
-  if (data.value?.settings?.background) {
-    return {
-      backgroundImage: `linear-gradient(160deg, rgba(15,23,42,0.6), rgba(30,64,175,0.25)), url('${data.value.settings.background}')`,
-      backgroundSize: 'cover, cover',
-      backgroundPosition: 'center',
-      backgroundAttachment: 'fixed',
-      backgroundRepeat: 'no-repeat',
-      backgroundBlendMode: 'soft-light'
-    };
-  }
-  return {};
-});
 </script>
 
 <template>
-  <div class="min-h-screen pb-24" :style="bgStyle">
-    <div class="max-w-7xl mx-auto px-6 sm:px-3 pt-6 md:pt-8">
-      <!-- 页面头部 -->
-      <header class="text-center mb-6 animate-fade-in-down" v-if="data">
-        <h1 class="text-4xl md:text-5xl font-black text-orange-600 mb-2">
-          {{ data.settings.title }}
-        </h1>
-        <div class="inline-block bg-yellow-300 text-yellow-800 px-4 py-1 rounded-full font-bold text-sm transform -rotate-1">
-          📢 {{ data.settings.notice }}
+  <div class="mx-auto w-full max-w-3xl px-4 sm:px-6 pt-7 sm:pt-10 pb-16">
+    <!-- 页面头部：标题与公告均来自后台设置 -->
+    <header v-if="data" class="text-center mb-6 animate-fade-in-down">
+      <h1 class="site-title display-title leading-[1.12] break-words text-balance" :class="titleSizeClass">
+        {{ siteTitle }}
+      </h1>
+      <div
+        v-if="data.settings.notice"
+        class="site-notice mt-3 inline-flex items-center gap-1.5 max-w-full px-4 py-1.5 rounded-full font-bold text-xs sm:text-sm shadow-[0_6px_18px_rgba(198,244,50,0.45)]"
+      >
+        <Megaphone class="w-3.5 h-3.5 shrink-0" />
+        <span class="break-words text-left">{{ data.settings.notice }}</span>
+      </div>
+    </header>
+
+    <!-- 积分查看卡片 -->
+    <section class="surface-card p-4 sm:p-5 mb-6">
+      <div class="flex items-center justify-center gap-1.5 text-xs font-bold text-ink-500 mb-3">
+        <Calendar class="w-3.5 h-3.5 text-brand-500 shrink-0" />
+        <span class="break-words">
+          {{ displayDateRange ? `积分查看 · ${selectedGroup} · ${displayDateRange}` : `积分查看${selectedGroup ? ` · ${selectedGroup}` : ''}` }}
+        </span>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
+        <div class="sm:w-[260px]">
+          <DateRangePicker
+            :start-date="filterStartDate"
+            :end-date="filterEndDate"
+            input-class="field-input"
+            placeholder="选择日期范围"
+            @update:start-date="filterStartDate = $event"
+            @update:end-date="filterEndDate = $event"
+          />
         </div>
-      </header>
 
-      <!-- 积分查看卡片 -->
-      <div class="score-viewer-card bg-white/90 backdrop-blur-md rounded-3xl shadow-[0_16px_40px_rgba(30,41,59,0.18)] border border-white/80 p-4 mb-8 mx-auto">
-        <div class="text-slate-600 font-bold text-sm text-center mb-3">
-          {{ displayDateRange ? `📅 ${selectedGroup} · ${displayDateRange} 积分查看` : `📅 积分查看${selectedGroup ? ` · ${selectedGroup}` : ''}` }}
-        </div>
+        <div class="flex items-center gap-2.5">
+          <div ref="groupSelectorRef" class="relative flex-1 sm:w-[200px]">
+            <input
+              v-model="groupQuery"
+              type="text"
+              placeholder="输入或选择组别"
+              class="field-input pr-10"
+              role="combobox"
+              aria-label="组别"
+              :aria-expanded="showGroupOptions"
+              @focus="openGroupOptions"
+              @input="handleGroupInput"
+            >
+            <button
+              type="button"
+              class="absolute right-0 top-0 h-11 w-10 flex items-center justify-center text-ink-400 hover:text-ink-700"
+              aria-label="展开组别列表"
+              @click="toggleGroupOptions"
+            >
+              <ChevronDown class="w-4 h-4" />
+            </button>
 
-        <div class="controls-row">
-          <div class="date-row">
-            <DateRangePicker
-              :start-date="filterStartDate"
-              :end-date="filterEndDate"
-              input-class="field-input date-range-control"
-              placeholder="选择日期范围"
-              @update:start-date="filterStartDate = $event"
-              @update:end-date="filterEndDate = $event"
-            />
-          </div>
-
-          <div class="filter-input-row">
-            <div ref="groupSelectorRef" class="relative control-item group-control">
-              <input
-                v-model="groupQuery"
-                type="text"
-                placeholder="输入或选择组别"
-                class="field-input pr-11"
-                @focus="openGroupOptions"
-                @input="handleGroupInput"
+            <div
+              v-if="showGroupOptions"
+              class="absolute z-50 mt-2 w-full bg-white border border-line rounded-control shadow-pop max-h-56 overflow-auto py-1"
+            >
+              <button
+                v-for="group in visibleGroupOptions"
+                :key="group"
+                type="button"
+                class="w-full text-left px-3.5 py-2 text-sm transition-colors"
+                :class="group === selectedGroup
+                  ? 'bg-brand-50 text-brand-600 font-bold'
+                  : 'text-ink-700 hover:bg-brand-50 hover:text-brand-600'"
+                @click="selectGroup(group)"
               >
-              <button type="button" class="group-toggle" @click="toggleGroupOptions">
-                ▾
+                {{ group }}
               </button>
-
-              <div
-                v-if="showGroupOptions"
-                class="absolute z-50 mt-2 w-full bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-auto"
-              >
-                <button
-                  v-for="group in visibleGroupOptions"
-                  :key="group"
-                  type="button"
-                  class="group-option"
-                  @click="selectGroup(group)"
-                >
-                  {{ group }}
-                </button>
-                <div v-if="visibleGroupOptions.length === 0" class="px-3 py-2 text-sm text-slate-400">
-                  无匹配组别
-                </div>
+              <div v-if="visibleGroupOptions.length === 0" class="px-3.5 py-2 text-sm text-ink-400">
+                无匹配组别
               </div>
             </div>
-
-            <button @click="resetFilter" class="btn-danger control-item w-[80px] !min-w-0">全部</button>
           </div>
+
+          <UiButton class="shrink-0" @click="resetFilter">全部</UiButton>
         </div>
       </div>
+    </section>
 
-      <!-- 加载态 -->
-      <div v-if="!data" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div v-for="i in 2" :key="i" class="h-64 bg-gray-200 rounded-3xl animate-pulse"></div>
-      </div>
+    <!-- 加载态 -->
+    <div v-if="!data" class="max-w-xl mx-auto space-y-3">
+      <UiSkeleton height-class="h-28" />
+      <UiSkeleton height-class="h-16" />
+      <UiSkeleton height-class="h-16" />
+    </div>
 
-      <!-- 积分榜区域 -->
-      <div v-else class="max-w-xl mx-auto">
-        <RankingLeaderboardCard
-          :group-name="selectedGroup"
-          :players="displayedStandings"
-        />
-      </div>
+    <!-- 积分榜区域 -->
+    <div v-else class="max-w-xl mx-auto">
+      <RankingLeaderboardCard
+        :group-name="selectedGroup"
+        :players="displayedStandings"
+      />
+    </div>
 
-      <!-- 页面底部 -->
-      <div class="text-center mt-12">
-        <NuxtLink
-          to="/admin"
-          class="bg-gradient-to-r from-emerald-500 to-green-600 text-white px-6 py-3 rounded-2xl font-bold shadow-[0_10px_30px_rgba(16,185,129,0.4)] inline-block hover:scale-105 hover:brightness-110 transition-all"
-        >
-          管理后台
-        </NuxtLink>
-      </div>
+    <!-- 页面底部 -->
+    <div class="text-center mt-10">
+      <UiButton to="/admin" variant="secondary" size="sm">管理后台</UiButton>
     </div>
   </div>
 </template>
-
-<style scoped>
-.controls-row {
-  @apply flex flex-col items-center gap-3;
-}
-
-.date-row,
-.filter-input-row {
-  @apply flex items-center justify-center;
-}
-
-.filter-input-row {
-  gap: 2px;
-}
-
-@media (max-width: 767px) {
-  .date-row,
-  .filter-input-row {
-    gap: 2px;
-  }
-
-  .group-control {
-    width: 120px;
-    min-width: 120px;
-    max-width: 120px;
-    inline-size: 120px;
-  }
-
-  .date-range-control {
-    width: 202px;
-    min-width: 202px;
-    max-width: 202px;
-    inline-size: 202px;
-  }
-
-  .control-item {
-    min-width: 0;
-  }
-}
-
-.control-item {
-  @apply flex-none;
-  min-width: 150px;
-}
-
-.group-control {
-  width: 160px;
-}
-
-.date-range-control {
-  width: 242px;
-  min-width: 242px;
-  max-width: 242px;
-  inline-size: 242px;
-}
-
-.score-viewer-card {
-  width: fit-content;
-  max-width: min(100%, 760px);
-  position: relative; 
-  z-index: 10; 
-}
-
-.btn-primary {
-  @apply inline-flex items-center justify-center h-[44px] px-6 rounded-xl font-bold text-sm transition-all bg-gradient-to-r from-amber-300 to-orange-400 text-orange-900 shadow-[0_10px_20px_rgba(251,146,60,0.45)] hover:brightness-105 active:translate-y-[1px];
-}
-
-.btn-danger {
-  @apply inline-flex items-center justify-center h-[44px] px-4 rounded-xl font-bold text-sm transition-all bg-gradient-to-r from-rose-400 to-red-500 text-white shadow-[0_10px_20px_rgba(244,63,94,0.35)] hover:brightness-105 active:translate-y-[1px];
-}
-
-.field-input {
-  @apply w-full bg-slate-50 border border-slate-200 rounded-xl px-3 text-sm focus:border-orange-400 focus:ring-4 focus:ring-orange-100 outline-none transition-all h-[44px];
-}
-
-.group-toggle {
-  @apply absolute right-0 top-0 h-[44px] w-10 text-slate-500 hover:text-slate-700;
-}
-
-.group-option {
-  @apply w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-sky-50 transition-colors;
-}
-</style>

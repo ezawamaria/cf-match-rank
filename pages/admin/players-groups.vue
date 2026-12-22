@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // 本文件为页面交互逻辑，所有函数用途均使用中文注释。
-const auth = useCookie('auth');
+import { Pencil, Plus, Search, Tags, Trash2, Users, X } from 'lucide-vue-next';
+
+definePageMeta({ layout: 'admin' });
+
 const { data, refresh } = await useFetch('/api/data');
 const { show } = useToast();
 
@@ -132,85 +135,144 @@ const editPlayer = (p: any) => {
   playerForm.groups = [...p.groups];
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
+
+/** 新增组别后清空输入。 */
+const submitNewGroup = () => {
+  const name = newGroup.value.trim();
+  if (!name) return;
+  addGroup(name);
+  newGroup.value = '';
+};
 </script>
 
 <template>
-  <div v-if="!auth" class="min-h-screen flex items-center justify-center bg-gray-100">
-    <form action="/api/login" method="POST" class="bg-white p-8 rounded-[20px] shadow-[0_10px_25px_rgba(0,0,0,0.1)] w-[90%] max-w-[350px] text-center">
-      <h2 class="mb-5 font-black text-gray-700 text-2xl">🎾 管理登录</h2>
-      <input type="password" name="password" placeholder="请输入管理员密码" class="w-full p-3 mb-4 border-2 border-gray-200 rounded-xl outline-none">
-      <button class="w-full p-3 bg-blue-500 text-white border-none rounded-xl font-bold">进入管理系统</button>
-    </form>
-  </div>
+  <div v-if="data">
+    <UiPageHeader title="球员与组别管理" subtitle="新增、编辑球员与组别，支持批量调整组别" />
 
-  <div class="max-w-4xl mx-auto p-4" v-else-if="data">
-    <div class="mb-4 flex items-center justify-between">
-      <NuxtLink to="/admin" class="btn-primary inline-flex">返回导航</NuxtLink>
-      <NuxtLink to="/" class="btn-home">返回首页</NuxtLink>
-    </div>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <div class="card p-6 md:col-span-2">
-        <h2 class="font-bold text-lg mb-4 text-blue-500">👤 球员管理</h2>
-        <form @submit.prevent="savePlayer" class="mb-6 bg-blue-50 p-3 rounded-xl">
-          <input type="hidden" v-model="playerForm.id">
-          <input v-model="playerForm.name" type="text" placeholder="姓名" class="w-full mb-2 p-2 rounded border" required>
-          <div class="flex flex-wrap gap-2 mb-3">
-            <label v-for="g in data.groups" :key="g" class="flex items-center gap-1 bg-white px-2 py-1 rounded text-xs border">
-              <input type="checkbox" :value="g" v-model="playerForm.groups"> {{ g }}
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+      <!-- 球员管理 -->
+      <UiCard title="球员管理" :icon="Users" accent="brand" class="lg:col-span-2">
+        <template #header>
+          <UiBadge v-if="playerForm.id" variant="brand">编辑中：{{ playerForm.name }}</UiBadge>
+        </template>
+
+        <form class="mb-5 p-4 rounded-control bg-brand-50/60 border border-brand-100 space-y-3" @submit.prevent="savePlayer">
+          <input v-model="playerForm.id" type="hidden">
+          <UiInput v-model="playerForm.name" placeholder="姓名" required />
+          <div class="flex flex-wrap gap-2">
+            <label
+              v-for="g in data.groups"
+              :key="g"
+              class="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-line bg-white text-xs font-bold text-ink-500 cursor-pointer select-none transition-colors has-[:checked]:border-brand-300 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-600"
+            >
+              <input v-model="playerForm.groups" type="checkbox" :value="g">
+              {{ g }}
             </label>
           </div>
-          <button class="w-full bg-blue-500 text-white rounded py-2 font-bold">保存球员信息</button>
+          <UiButton type="submit" block>{{ playerForm.id ? '保存球员修改' : '保存球员信息' }}</UiButton>
         </form>
-        <div class="flex justify-between items-center mb-4">
-          <input v-model="searchInput" type="text" placeholder="搜索姓名..." class="flex-1 p-2 border rounded">
-          <button @click="clearPlayerFilter" class="ml-2 text-xs text-gray-500">显示全部</button>
+
+        <div class="flex items-center gap-2.5 mb-3">
+          <div class="flex-1">
+            <UiInput v-model="searchInput" :icon="Search" placeholder="搜索姓名..." />
+          </div>
+          <UiButton variant="secondary" size="sm" @click="clearPlayerFilter">显示全部</UiButton>
         </div>
-        <form v-if="selectedPlayerIds.length > 0" @submit.prevent="updateSelectedPlayersGroups" class="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3">
-          <p class="mb-2 text-sm font-bold text-blue-600">已选择 {{ selectedPlayerIds.length }} 名球员，调整为以下组别：</p>
-          <div class="mb-3 flex flex-wrap gap-2">
-            <label v-for="g in data.groups" :key="g" class="flex items-center gap-1 rounded border bg-white px-2 py-1 text-xs">
-              <input v-model="batchGroups" type="checkbox" :value="g"> {{ g }}
+
+        <UiBadge v-if="activeGroup" variant="grape" size="md" class="mb-3">正在查看：{{ activeGroup }}</UiBadge>
+
+        <!-- 批量调整组别 -->
+        <form
+          v-if="selectedPlayerIds.length > 0"
+          class="mb-4 p-4 rounded-control border border-brand-200 bg-brand-50/60 space-y-3"
+          @submit.prevent="updateSelectedPlayersGroups"
+        >
+          <p class="text-sm font-bold text-brand-600">已选择 {{ selectedPlayerIds.length }} 名球员，调整为以下组别：</p>
+          <div class="flex flex-wrap gap-2">
+            <label
+              v-for="g in data.groups"
+              :key="g"
+              class="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-line bg-white text-xs font-bold text-ink-500 cursor-pointer select-none transition-colors has-[:checked]:border-brand-300 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-600"
+            >
+              <input v-model="batchGroups" type="checkbox" :value="g">
+              {{ g }}
             </label>
           </div>
-          <button class="rounded bg-blue-500 px-3 py-2 text-sm font-bold text-white">批量调整组别</button>
+          <UiButton type="submit" size="sm">批量调整组别</UiButton>
         </form>
-        <div>
-          <label v-if="filteredPlayers.length > 0" class="mb-2 flex items-center gap-2 text-xs text-gray-500">
-            <input type="checkbox" :checked="isAllFilteredPlayersSelected" @change="toggleFilteredPlayers">
-            全选当前列表
-          </label>
-          <div v-for="p in filteredPlayers" :key="p.id" class="player-item flex justify-between items-center bg-gray-50 p-2 rounded mb-2">
-            <div class="flex min-w-0 items-center gap-2">
-              <input v-model="selectedPlayerIds" type="checkbox" :value="p.id" :aria-label="`选择${p.name}`">
-              <div><div class="font-bold text-sm">{{ p.name }}</div><div class="text-[10px] text-gray-400">{{ p.groups.join(', ') }}</div></div>
-            </div>
-            <div class="flex gap-2">
-              <button @click="editPlayer(p)" class="text-xs text-blue-400 font-bold">编辑</button>
-              <button @click="deletePlayer(p.id)" class="text-xs text-red-400 font-bold">删除</button>
+
+        <label v-if="filteredPlayers.length > 0" class="mb-2.5 flex items-center gap-2 text-xs font-bold text-ink-500 cursor-pointer select-none">
+          <input type="checkbox" :checked="isAllFilteredPlayersSelected" @change="toggleFilteredPlayers">
+          全选当前列表
+        </label>
+
+        <div class="space-y-2">
+          <div
+            v-for="p in filteredPlayers"
+            :key="p.id"
+            class="flex items-center justify-between gap-3 px-3.5 py-3 rounded-control border border-line bg-white hover:border-brand-200 transition-colors"
+          >
+            <label class="flex min-w-0 items-center gap-3 cursor-pointer">
+              <input v-model="selectedPlayerIds" type="checkbox" :value="p.id" :aria-label="`选择${p.name}`" class="w-4 h-4">
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-ink-900 truncate">{{ p.name }}</div>
+                <div class="mt-1 flex flex-wrap gap-1">
+                  <UiBadge v-for="g in p.groups" :key="g" variant="grape">{{ g }}</UiBadge>
+                </div>
+              </div>
+            </label>
+            <div class="flex items-center gap-1 shrink-0">
+              <UiButton variant="ghost" size="sm" @click="editPlayer(p)">
+                <Pencil class="w-3.5 h-3.5" />
+                编辑
+              </UiButton>
+              <UiButton variant="dangerGhost" size="sm" @click="deletePlayer(p.id)">
+                <Trash2 class="w-3.5 h-3.5" />
+                删除
+              </UiButton>
             </div>
           </div>
         </div>
-      </div>
-      <div class="card p-6 md:col-span-1">
-        <h2 class="font-bold text-lg mb-4 text-purple-500">🏷️ 组别管理</h2>
-        <p class="text-[10px] text-gray-400 mb-3">提示：点击组别名可查看组内球员</p>
-        <form @submit.prevent="addGroup(newGroup)" class="mb-4 border-b pb-4">
-          <input v-model="newGroup" type="text" placeholder="新组别名" class="w-full p-2 rounded border mb-2" required>
-          <button class="w-full bg-purple-500 text-white py-2 rounded font-bold text-sm">添加组别</button>
+
+        <UiEmpty v-if="filteredPlayers.length === 0" text="没有匹配的球员" />
+      </UiCard>
+
+      <!-- 组别管理 -->
+      <UiCard title="组别管理" :icon="Tags" accent="grape" subtitle="点击组别名可查看组内球员">
+        <form class="mb-4 space-y-2.5" @submit.prevent="submitNewGroup">
+          <UiInput v-model="newGroup" placeholder="新组别名" required />
+          <UiButton type="submit" variant="secondary" block>
+            <Plus class="w-4 h-4" />
+            添加组别
+          </UiButton>
         </form>
-        <div class="space-y-1">
-          <div v-for="g in data.groups" :key="g" class="flex justify-between items-center p-2 bg-gray-50 rounded hover:bg-purple-50 group">
-            <span class="font-bold text-sm flex-1" @click="filterByGroup(g)">{{ g }}</span>
-            <button @click="deleteGroup(g)" class="text-red-300 hover:text-red-500 font-bold">×</button>
+
+        <div class="space-y-2">
+          <div
+            v-for="g in data.groups"
+            :key="g"
+            class="flex items-center justify-between gap-2 px-3 h-11 rounded-control border border-line bg-white hover:border-grape-500/40 transition-colors"
+          >
+            <button
+              type="button"
+              class="flex-1 min-w-0 text-left font-bold text-sm text-ink-900 truncate"
+              @click="filterByGroup(g)"
+            >
+              {{ g }}
+            </button>
+            <button
+              type="button"
+              class="w-8 h-8 rounded-lg text-ink-400 hover:bg-loss-soft hover:text-loss flex items-center justify-center transition-colors"
+              :aria-label="`删除组别 ${g}`"
+              @click="deleteGroup(g)"
+            >
+              <X class="w-4 h-4" />
+            </button>
           </div>
         </div>
-      </div>
+
+        <UiEmpty v-if="data.groups.length === 0" text="暂无组别" />
+      </UiCard>
     </div>
   </div>
 </template>
-
-<style scoped>
-.btn-primary { @apply inline-flex items-center justify-center h-[44px] px-6 rounded-xl font-bold text-sm transition-all bg-[#fbbf24] text-[#78350f] shadow-[0_4px_0_#d97706] active:translate-y-[2px] active:shadow-[0_2px_0_#d97706]; }
-.btn-home { @apply inline-flex items-center justify-center h-[44px] px-4 rounded-xl font-bold text-sm transition-all bg-[#60a5fa] text-white shadow-[0_4px_0_#2563eb] active:translate-y-[2px] active:shadow-[0_2px_0_#2563eb]; }
-.card { @apply bg-white rounded-[20px] shadow-[0_8px_0_#d1d5db] border-2 border-[#f3f4f6]; }
-</style>

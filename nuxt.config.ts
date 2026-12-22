@@ -5,9 +5,12 @@ import { defineNuxtConfig } from 'nuxt/config'
 export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: [
-    '@nuxtjs/tailwindcss',
-    '@pinia/nuxt'
+    '@nuxtjs/tailwindcss'
   ],
+  // 全局样式入口：设计 token 与基础层
+  tailwindcss: {
+    cssPath: '~/assets/css/main.css'
+  },
   compatibilityDate: '2026-02-11',
   nitro: {
     preset: 'cloudflare-pages',
