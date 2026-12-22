@@ -18,7 +18,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     <Transition name="dialog">
       <div
         v-if="state.open"
-        class="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-ink-900/45 backdrop-blur-[2px]"
+        class="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-ink-900/45"
         role="dialog"
         aria-modal="true"
         @click.self="respond(false)"

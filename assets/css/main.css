@@ -63,6 +63,10 @@
     border: 1px solid var(--card-border);
     border-radius: 20px;
     box-shadow: 0 1px 2px rgba(20, 27, 45, 0.04), 0 10px 28px rgba(43, 91, 255, 0.08);
+  }
+
+  /* 毛玻璃只在自定义背景图模式下启用：默认米白底的卡片不透明，模糊没有可见效果 */
+  .page-shell--bg .surface-card {
     backdrop-filter: blur(10px);
   }
 

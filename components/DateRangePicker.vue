@@ -393,6 +393,8 @@ onMounted(async () => {
     appendTo: document.body,
     positionElement: inputRef.value,
     locale: flatpickrLocaleEnabled ? 'zh' : undefined,
+    // 月份用纯文本展示，避免原生下拉与主题不一致。
+    monthSelectorType: 'static',
     onChange: (selectedDates: Date[]) => {
       const validDates = selectedDates.filter((date) => Number.isFinite(date.getTime()));
       if (validDates.length === 0) {
