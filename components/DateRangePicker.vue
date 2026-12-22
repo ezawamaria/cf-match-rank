@@ -53,6 +53,7 @@ let removeClearButtonListener: (() => void) | null = null;
 let panelBindFrameId: number | null = null;
 let selectionTipElement: HTMLSpanElement | null = null;
 let flatpickrLocaleEnabled = false;
+let frozenBodyMinHeight: string | null = null;
 
 const normalizeManualRangeInput = (value: string) => {
   const normalized = value
@@ -253,6 +254,30 @@ const applyModelToPicker = () => {
   picker.setDate(nextDates, false, 'Y-m-d');
 };
 
+/**
+ * 面板打开期间锁定页面高度。
+ * 筛选后列表收缩会改变文档高度，浏览器随之修正滚动位置，
+ * 日历相对视口跳动会导致第二次点击落到别的日期。
+ */
+const freezePageHeight = () => {
+  if (frozenBodyMinHeight !== null || !picker?.calendarContainer) return;
+
+  const calendar = picker.calendarContainer;
+  const previousDisplay = calendar.style.display;
+  calendar.style.display = 'none';
+  const pageHeight = document.documentElement.scrollHeight;
+  calendar.style.display = previousDisplay;
+
+  frozenBodyMinHeight = document.body.style.minHeight;
+  document.body.style.minHeight = `${pageHeight}px`;
+};
+
+const releasePageHeight = () => {
+  if (frozenBodyMinHeight === null) return;
+  document.body.style.minHeight = frozenBodyMinHeight;
+  frozenBodyMinHeight = null;
+};
+
 const bindDayDoubleClick = () => {
   if (!picker?.calendarContainer) return;
 
@@ -390,7 +415,11 @@ onMounted(async () => {
       queueBindPanelEnhancements();
     },
     onOpen: () => {
+      freezePageHeight();
       queueBindPanelEnhancements();
+    },
+    onClose: () => {
+      releasePageHeight();
     },
     onMonthChange: () => {
       queueBindPanelEnhancements();
@@ -419,6 +448,7 @@ onBeforeUnmount(() => {
     panelBindFrameId = null;
   }
   selectionTipElement = null;
+  releasePageHeight();
   picker?.destroy();
   picker = null;
 });
@@ -430,40 +460,219 @@ onBeforeUnmount(() => {
     type="text"
     :placeholder="placeholder"
     :value="getDisplayText()"
-    :class="inputClass"
+    :class="[inputClass, pickerReady ? 'cursor-pointer' : '']"
     :readonly="pickerReady"
     @change="syncFromManualInput"
   >
 </template>
 
 <style>
+/* flatpickr 主题：与站点设计体系（米白底、电光蓝主色、细描边 + 柔和投影）保持一致 */
+.flatpickr-calendar {
+  --fp-brand: #2B5BFF;
+  --fp-brand-soft: #E8EDFF;
+  --fp-ink: #141B2D;
+  --fp-ink-500: #5B6478;
+  --fp-ink-300: #B4BBC8;
+  --fp-line: #EAE3D5;
+  /* 不设左右内边距：flatpickr 日期网格使用固定列宽，左右留白由内部各行自行控制 */
+  padding: 8px 0 0;
+  border: 1px solid var(--fp-line);
+  border-radius: 20px;
+  background: #FFFFFF;
+  box-shadow: 0 2px 4px rgba(20, 27, 45, 0.05), 0 18px 44px rgba(43, 91, 255, 0.16);
+  font-family: inherit;
+  overflow: hidden;
+}
+
+.flatpickr-calendar.arrowTop::before,
+.flatpickr-calendar.arrowTop::after,
+.flatpickr-calendar.arrowBottom::before,
+.flatpickr-calendar.arrowBottom::after {
+  display: none;
+}
+
+.flatpickr-calendar .flatpickr-months {
+  padding: 4px 8px 0;
+}
+
+.flatpickr-calendar .flatpickr-months .flatpickr-month {
+  height: 44px;
+}
+
+.flatpickr-calendar .flatpickr-current-month {
+  padding-top: 11px;
+  font-size: 15px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: -0.01em;
+  color: var(--fp-ink);
+}
+
+.flatpickr-calendar .flatpickr-current-month .cur-month,
+.flatpickr-calendar .flatpickr-current-month input.cur-year {
+  font-weight: 800;
+  color: var(--fp-ink);
+}
+
+.flatpickr-calendar .flatpickr-current-month input.cur-year:focus {
+  outline: none;
+}
+
+.flatpickr-calendar .flatpickr-current-month .numInputWrapper span {
+  border-color: var(--fp-line);
+}
+
+.flatpickr-calendar .flatpickr-months .flatpickr-prev-month,
+.flatpickr-calendar .flatpickr-months .flatpickr-next-month {
+  top: 10px;
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  border-radius: 10px;
+  color: var(--fp-ink-500);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.flatpickr-calendar .flatpickr-months .flatpickr-prev-month:hover,
+.flatpickr-calendar .flatpickr-months .flatpickr-next-month:hover {
+  background: var(--fp-brand-soft);
+  color: var(--fp-brand);
+}
+
+.flatpickr-calendar .flatpickr-weekdays {
+  height: 30px;
+  background: transparent;
+}
+
+.flatpickr-calendar span.flatpickr-weekday {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fp-ink-300);
+}
+
+.flatpickr-calendar .flatpickr-days {
+  border: 0;
+}
+
+.flatpickr-calendar .flatpickr-day {
+  height: 36px;
+  line-height: 36px;
+  margin: 2px 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fp-ink);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.flatpickr-calendar .flatpickr-day:hover {
+  background: var(--fp-brand-soft);
+  border-color: var(--fp-brand-soft);
+  color: var(--fp-brand);
+}
+
+.flatpickr-calendar .flatpickr-day.today {
+  border-color: var(--fp-brand);
+  color: var(--fp-brand);
+}
+
+.flatpickr-calendar .flatpickr-day.today:hover {
+  background: var(--fp-brand-soft);
+  border-color: var(--fp-brand);
+}
+
+.flatpickr-calendar .flatpickr-day.prevMonthDay,
+.flatpickr-calendar .flatpickr-day.nextMonthDay {
+  color: var(--fp-ink-300);
+}
+
+.flatpickr-calendar .flatpickr-day.inRange {
+  background: var(--fp-brand-soft);
+  border-color: var(--fp-brand-soft);
+  box-shadow: -5px 0 0 var(--fp-brand-soft), 5px 0 0 var(--fp-brand-soft);
+  color: var(--fp-brand);
+}
+
+.flatpickr-calendar .flatpickr-day.selected,
+.flatpickr-calendar .flatpickr-day.startRange,
+.flatpickr-calendar .flatpickr-day.endRange {
+  background: var(--fp-brand);
+  border-color: var(--fp-brand);
+  box-shadow: none;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.flatpickr-calendar .flatpickr-day.selected:hover,
+.flatpickr-calendar .flatpickr-day.startRange:hover,
+.flatpickr-calendar .flatpickr-day.endRange:hover {
+  background: var(--fp-brand);
+  border-color: var(--fp-brand);
+  color: #FFFFFF;
+}
+
+.flatpickr-calendar .flatpickr-day.startRange {
+  border-radius: 10px 0 0 10px;
+}
+
+.flatpickr-calendar .flatpickr-day.endRange {
+  border-radius: 0 10px 10px 0;
+}
+
+.flatpickr-calendar .flatpickr-day.startRange.endRange,
+.flatpickr-calendar .flatpickr-day.selected.startRange.endRange {
+  border-radius: 10px;
+}
+
+/* 相邻的起止两天之间不留缝隙 */
+.flatpickr-calendar .flatpickr-day.selected.startRange + .endRange:not(:nth-child(7n+1)),
+.flatpickr-calendar .flatpickr-day.startRange.startRange + .endRange:not(:nth-child(7n+1)),
+.flatpickr-calendar .flatpickr-day.endRange.startRange + .dayContainer + .flatpickr-day:not(:nth-child(7n+1)) {
+  box-shadow: -10px 0 0 var(--fp-brand);
+}
+
+.flatpickr-calendar .flatpickr-day.flatpickr-disabled,
+.flatpickr-calendar .flatpickr-day.flatpickr-disabled:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--fp-ink-300);
+}
+
 .flatpickr-calendar .flatpickr-panel-actions {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 40px;
-  padding: 8px;
-  border-top: 1px solid #e5e7eb;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-top: 1px dashed var(--fp-line);
 }
 
 .flatpickr-calendar .flatpickr-selection-tip {
-  color: #6b7280;
   font-size: 12px;
+  font-weight: 600;
   line-height: 1;
+  color: var(--fp-ink-500);
 }
 
 .flatpickr-calendar .flatpickr-clear-btn {
-  border: 1px solid #d1d5db;
-  background: #fff;
-  color: #374151;
-  border-radius: 4px;
+  padding: 7px 14px;
+  border: 1px solid var(--fp-line);
+  border-radius: 999px;
+  background: #FFFFFF;
   font-size: 12px;
+  font-weight: 700;
   line-height: 1;
-  padding: 6px 10px;
+  color: var(--fp-ink);
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .flatpickr-calendar .flatpickr-clear-btn:hover {
-  background: #f3f4f6;
+  background: var(--fp-brand-soft);
+  border-color: var(--fp-brand);
+  color: var(--fp-brand);
 }
 </style>
