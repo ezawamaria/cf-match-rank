@@ -8,6 +8,10 @@ export default defineNuxtConfig({
     '@nuxtjs/tailwindcss',
     '@pinia/nuxt'
   ],
+  // 全局样式入口：设计 token 与基础层
+  tailwindcss: {
+    cssPath: '~/assets/css/main.css'
+  },
   compatibilityDate: '2026-02-11',
   nitro: {
     preset: 'cloudflare-pages',

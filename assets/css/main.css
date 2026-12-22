@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --page-bg: #FFF8EE;
+    --card-bg: #FFFFFF;
+    --card-border: #EAE3D5;
+    --title-color: #2B5BFF;
+    --title-shadow: 0 6px 20px rgba(43, 91, 255, 0.22);
+    --notice-bg: #C6F432;
+    --notice-color: #1A2E05;
+  }
+
+  /* 自定义背景图模式：卡片半透明、标题反白，保证任意背景图上都可读 */
+  .page-shell--bg {
+    --card-bg: rgba(255, 255, 255, 0.9);
+    --card-border: rgba(255, 255, 255, 0.65);
+    --title-color: #FFFFFF;
+    --title-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+    --notice-bg: #C6F432;
+    --notice-color: #1A2E05;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply font-sans text-ink-700 antialiased;
+    background-color: var(--page-bg);
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  ::selection {
+    background: #C6F432;
+    color: #1A2E05;
+  }
+
+  :focus-visible {
+    outline: 2px solid #2B5BFF;
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: #2B5BFF;
+  }
+}
+
+@layer components {
+  /* 通用卡片表面 */
+  .surface-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    box-shadow: 0 1px 2px rgba(20, 27, 45, 0.04), 0 10px 28px rgba(43, 91, 255, 0.08);
+    backdrop-filter: blur(10px);
+  }
+
+  /* 表单控件 */
+  .field-input {
+    @apply w-full h-11 px-3.5 rounded-control bg-white border border-line text-sm text-ink-900 placeholder:text-ink-400 outline-none transition-all;
+  }
+
+  .field-input:focus {
+    @apply border-brand-400 ring-4 ring-brand-500/15;
+  }
+
+  .field-input:disabled {
+    @apply bg-paper-soft text-ink-400 cursor-not-allowed;
+  }
+
+  .field-label {
+    @apply block text-xs font-bold text-ink-500 mb-1.5;
+  }
+
+  /* 超粗斜体标题 */
+  .display-title {
+    font-family: theme('fontFamily.display');
+    font-style: italic;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+  }
+
+  /* 等宽数字：积分、比分、名次 */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .icon-chip {
+    @apply inline-flex items-center justify-center w-8 h-8 rounded-xl shrink-0;
+  }
+
+  /* 站点标题：颜色与阴影随是否有自定义背景图切换 */
+  .site-title {
+    color: var(--title-color);
+    text-shadow: var(--title-shadow);
+  }
+
+  .site-notice {
+    background: var(--notice-bg);
+    color: var(--notice-color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
