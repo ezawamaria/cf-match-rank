@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 通用下拉框：选项以 { value, label, disabled } 传入。
+// 通用下拉框：选项以 { value, label, disabled } 传入，保留非字符串选项值的原始类型。
 import { ChevronDown } from 'lucide-vue-next';
 
 interface SelectOption {
@@ -15,12 +15,14 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string];
+  'update:modelValue': [value: string | number];
 }>();
 
-/** 将选中值同步给父组件。 */
+/** 将选中值同步给父组件（优先取选项绑定的原始值）。 */
 const onChange = (event: Event) => {
-  emit('update:modelValue', (event.target as HTMLSelectElement).value);
+  const select = event.target as HTMLSelectElement;
+  const option = select.selectedOptions[0] as (HTMLOptionElement & { _value?: string | number }) | undefined;
+  emit('update:modelValue', option && '_value' in option ? option._value as string | number : select.value);
 };
 </script>
 

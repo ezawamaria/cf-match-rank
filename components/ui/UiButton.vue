@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// 通用按钮：支持 primary / secondary / ghost / danger / success / accent 六种风格。
+// 通用按钮：支持 primary / secondary / ghost / danger / dangerGhost / success / accent 六种风格。
 import type { RouteLocationRaw } from 'vue-router';
 
 const props = withDefaults(defineProps<{
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'accent';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerGhost' | 'success' | 'accent';
   size?: 'sm' | 'md' | 'lg';
   type?: 'button' | 'submit' | 'reset';
   block?: boolean;
@@ -21,6 +21,7 @@ const variantClass: Record<string, string> = {
   secondary: 'bg-white text-ink-700 border border-line hover:border-brand-200 hover:text-brand-500',
   ghost: 'bg-transparent text-ink-500 hover:bg-brand-50 hover:text-brand-500',
   danger: 'bg-white text-loss border border-loss/30 hover:bg-loss-soft',
+  dangerGhost: 'bg-transparent text-loss hover:bg-loss-soft',
   success: 'bg-win text-white shadow-[0_8px_20px_rgba(22,163,74,0.25)] hover:brightness-105',
   accent: 'bg-ball text-ball-ink hover:brightness-95',
 };

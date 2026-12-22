@@ -1,7 +1,11 @@
 <script setup lang="ts">
 // 本文件为页面交互逻辑，所有函数用途均使用中文注释。
-const auth = useCookie('auth');
+import { ClipboardList, Download, ListOrdered, Search, Trash2, Upload } from 'lucide-vue-next';
+
+definePageMeta({ layout: 'admin' });
+
 const { show } = useToast();
+const { confirm } = useConfirm();
 const { data, refresh } = await useFetch('/api/data');
 
 const today = new Date().toISOString().split('T')[0];
@@ -9,10 +13,10 @@ const uploadInputRef = ref<HTMLInputElement | null>(null);
 const form = reactive({
   date: today,
   group: '',
-  p1_id: '',
-  p2_id: '',
-  s1: 4,
-  s2: 0,
+  p1_id: '' as string | number,
+  p2_id: '' as string | number,
+  s1: 4 as number | string,
+  s2: 0 as number | string,
 });
 const filters = reactive({ startDate: '', endDate: '', player: '' });
 
@@ -32,6 +36,18 @@ const availablePlayers = computed(() => {
   if (!data.value || !form.group) return [];
   return data.value.players.filter((p) => p.groups.includes(form.group));
 });
+
+/** 组别下拉选项。 */
+const groupOptions = computed(() => [
+  { value: '', label: '选择组别' },
+  ...(data.value?.groups ?? []).map((g) => ({ value: g, label: g })),
+]);
+
+/** 选手下拉选项（需先选组别）。 */
+const playerOptions = computed(() => [
+  { value: '', label: '组别优先' },
+  ...availablePlayers.value.map((p) => ({ value: p.id, label: p.name })),
+]);
 
 /** 根据日期范围与球员关键字过滤比赛记录。 */
 const filteredMatches = computed(() => {
@@ -90,7 +106,7 @@ async function deleteFilteredMatches() {
     show('当前筛选结果为空，无可删除比赛', 'error');
     return;
   }
-  if (!confirm(`确定删除当前筛选出的 ${matchIds.length} 场比赛吗？`)) return;
+  if (!(await confirm(`确定删除当前筛选出的 ${matchIds.length} 场比赛吗？`, '删除比赛'))) return;
 
   try {
     const text = await postForm('/api/match/delete_by_date', { ids: JSON.stringify(matchIds) });
@@ -129,75 +145,143 @@ async function importRecords(event: Event) {
 </script>
 
 <template>
-  <div v-if="!auth" class="min-h-screen flex items-center justify-center bg-gray-100">
-    <form action="/api/login" method="POST" class="bg-white p-8 rounded-[20px] shadow-[0_10px_25px_rgba(0,0,0,0.1)] w-[90%] max-w-[350px] text-center">
-      <h2 class="mb-5 font-black text-gray-700 text-2xl">🎾 管理登录</h2>
-      <input type="password" name="password" placeholder="请输入管理员密码" class="w-full p-3 mb-4 border-2 border-gray-200 rounded-xl outline-none">
-      <button class="w-full p-3 bg-blue-500 text-white border-none rounded-xl font-bold">进入管理系统</button>
-    </form>
-  </div>
+  <div v-if="data">
+    <UiPageHeader title="比赛成绩管理" subtitle="录入新比分，或按日期、球员筛选、导出与删除记录" />
 
-  <div class="max-w-4xl mx-auto p-4" v-else-if="data">
-    <div class="mb-4 flex items-center justify-between">
-      <NuxtLink to="/admin" class="btn-primary no-underline">返回导航</NuxtLink>
-      <NuxtLink to="/" class="btn-home no-underline">返回首页</NuxtLink>
-    </div>
-
-    <div class="card p-6 border-l-8 border-l-green-400">
-      <div class="flex items-center justify-between mb-4 gap-3">
-        <h2 class="font-bold text-xl text-green-600">📝 录入新比分</h2>
-        <button type="button" class="btn-upload text-sm" @click="openUploadDialog">📤 上传</button>
+    <!-- 录入新比分 -->
+    <UiCard title="录入新比分" :icon="ClipboardList" accent="brand" class="mb-5">
+      <template #header>
+        <UiButton variant="secondary" size="sm" @click="openUploadDialog">
+          <Upload class="w-3.5 h-3.5" />
+          上传
+        </UiButton>
         <input ref="uploadInputRef" type="file" accept=".csv,.xls,.xlsx,.xlsm,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" @change="importRecords">
-      </div>
-      <form @submit.prevent="saveMatch" class="space-y-4">
-        <div class="flex flex-wrap gap-3 items-end">
-          <div class="flex-1 min-w-[140px]"><label class="text-xs font-bold text-gray-400">日期</label><input v-model="form.date" type="date" class="input-field"></div>
-          <div class="flex-1 min-w-[120px]"><label class="text-xs font-bold text-gray-400">组别</label><select v-model="form.group" class="input-field"><option value="">选择组别</option><option v-for="g in data.groups" :key="g" :value="g">{{ g }}</option></select></div>
-          <div class="flex-1 min-w-[120px]"><label class="text-xs font-bold text-gray-400">选手1</label><select v-model="form.p1_id" class="input-field"><option value="">组别优先</option><option v-for="p in availablePlayers" :key="p.id" :value="p.id">{{ p.name }}</option></select></div>
-          <div class="w-16"><input v-model="form.s1" type="number" class="input-field text-center"></div>
-          <div class="font-bold pb-2">:</div>
-          <div class="w-16"><input v-model="form.s2" type="number" class="input-field text-center"></div>
-          <div class="flex-1 min-w-[120px]"><label class="text-xs font-bold text-gray-400">选手2</label><select v-model="form.p2_id" class="input-field"><option value="">组别优先</option><option v-for="p in availablePlayers" :key="p.id" :value="p.id">{{ p.name }}</option></select></div>
-        </div>
-        <button class="w-full btn-primary py-3">提交成绩</button>
-      </form>
-    </div>
+      </template>
 
-    <div class="card p-6 mt-6">
-      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
-        <h2 class="font-bold text-xl">📊 比赛记录</h2>
-        <div class="flex flex-wrap gap-2">
+      <form class="space-y-4" @submit.prevent="saveMatch">
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="w-full sm:w-[150px]">
+            <label class="field-label">日期</label>
+            <UiInput v-model="form.date" type="date" />
+          </div>
+          <div class="w-full sm:w-[150px]">
+            <label class="field-label">组别</label>
+            <UiSelect v-model="form.group" :options="groupOptions" />
+          </div>
+          <div class="w-full sm:flex-1 sm:min-w-[140px]">
+            <label class="field-label">选手1</label>
+            <UiSelect v-model="form.p1_id" :options="playerOptions" :disabled="!form.group" />
+          </div>
+          <div class="flex w-full sm:w-auto items-end gap-2">
+            <div class="w-20 sm:w-16">
+              <label class="field-label">比分</label>
+              <UiInput
+                :model-value="form.s1"
+                type="number"
+                input-class="text-center num"
+                @update:model-value="form.s1 = Number($event)"
+              />
+            </div>
+            <span class="pb-3 font-bold text-ink-400">:</span>
+            <div class="w-20 sm:w-16">
+              <label class="field-label">&nbsp;</label>
+              <UiInput
+                :model-value="form.s2"
+                type="number"
+                input-class="text-center num"
+                @update:model-value="form.s2 = Number($event)"
+              />
+            </div>
+          </div>
+          <div class="w-full sm:flex-1 sm:min-w-[140px]">
+            <label class="field-label">选手2</label>
+            <UiSelect v-model="form.p2_id" :options="playerOptions" :disabled="!form.group" />
+          </div>
+        </div>
+
+        <UiButton type="submit" block size="lg">提交成绩</UiButton>
+      </form>
+    </UiCard>
+
+    <!-- 比赛记录 -->
+    <UiCard title="比赛记录" :icon="ListOrdered" accent="flame" :subtitle="`共 ${filteredMatches.length} 场`">
+      <div class="flex flex-wrap items-center gap-2.5 mb-4">
+        <div class="w-full sm:w-[240px]">
           <DateRangePicker
             :start-date="filters.startDate"
             :end-date="filters.endDate"
-            input-class="border rounded p-2 text-sm h-[44px] w-[240px]"
+            input-class="field-input"
             placeholder="开始日期 至 结束日期"
             @update:start-date="filters.startDate = $event"
             @update:end-date="filters.endDate = $event"
           />
-          <input v-model="filters.player" type="text" placeholder="查询球员..." class="border rounded p-2 text-sm w-32">
-          <button class="btn-danger text-sm" @click="deleteFilteredMatches">删除比赛</button>
-          <a :href="exportUrl" target="_blank" class="btn-success text-sm no-underline">📥 导出CSV</a>
+        </div>
+        <div class="w-full sm:w-44">
+          <UiInput v-model="filters.player" :icon="Search" placeholder="查询球员..." />
+        </div>
+        <div class="flex items-center gap-2.5 ml-auto">
+          <UiButton variant="danger" size="sm" @click="deleteFilteredMatches">
+            <Trash2 class="w-3.5 h-3.5" />
+            删除比赛
+          </UiButton>
+          <UiButton variant="success" size="sm" :href="exportUrl">
+            <Download class="w-3.5 h-3.5" />
+            导出CSV
+          </UiButton>
         </div>
       </div>
-      <div class="max-h-96 overflow-y-auto"><table class="w-full text-left"><thead class="sticky top-0 bg-white text-xs text-gray-400 border-b"><tr><th class="p-2">日期</th><th class="p-2">对阵</th><th class="p-2 hidden sm:table-cell">组别</th><th class="p-2 text-right">操作</th></tr></thead><tbody>
-        <tr v-for="m in filteredMatches" :key="m.id" class="border-b text-sm">
-          <td class="p-2 text-gray-500">{{ m.date }}</td>
-          <td class="p-2 font-bold">{{ getPlayerName(m.p1_id) }} <span class="text-blue-500">{{ m.s1 }}:{{ m.s2 }}</span> {{ getPlayerName(m.p2_id) }}</td>
-          <td class="p-2 text-xs text-gray-400 hidden sm:table-cell">{{ m.group }}</td>
-          <td class="p-2 text-right"><button class="text-red-400 font-bold px-2" @click="deleteMatch(m.id)">删除</button></td>
-        </tr>
-      </tbody></table></div>
-    </div>
+
+      <!-- 桌面端表格 -->
+      <div class="hidden sm:block max-h-[440px] overflow-y-auto rounded-control border border-line">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 z-10 bg-paper text-xs font-bold text-ink-500">
+            <tr>
+              <th class="px-4 py-2.5">日期</th>
+              <th class="px-4 py-2.5">对阵</th>
+              <th class="px-4 py-2.5">组别</th>
+              <th class="px-4 py-2.5 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line/70 bg-white text-sm">
+            <tr v-for="m in filteredMatches" :key="m.id" class="hover:bg-brand-50/40 transition-colors">
+              <td class="num px-4 py-3 text-ink-500 whitespace-nowrap">{{ m.date }}</td>
+              <td class="px-4 py-3 font-bold text-ink-900">
+                {{ getPlayerName(m.p1_id) }}
+                <span class="num mx-1.5 text-brand-500">{{ m.s1 }}:{{ m.s2 }}</span>
+                {{ getPlayerName(m.p2_id) }}
+              </td>
+              <td class="px-4 py-3"><UiBadge variant="flame">{{ m.group }}</UiBadge></td>
+              <td class="px-4 py-3 text-right">
+                <UiButton variant="dangerGhost" size="sm" @click="deleteMatch(m.id)">删除</UiButton>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <UiEmpty v-if="filteredMatches.length === 0" text="暂无比赛记录" />
+      </div>
+
+      <!-- 移动端卡片列表 -->
+      <div class="sm:hidden flex flex-col gap-2.5 max-h-[440px] overflow-y-auto">
+        <article
+          v-for="m in filteredMatches"
+          :key="m.id"
+          class="flex items-center justify-between gap-3 p-3.5 rounded-control border border-line bg-white"
+        >
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <UiBadge variant="neutral" class="num">{{ m.date }}</UiBadge>
+              <UiBadge variant="flame">{{ m.group }}</UiBadge>
+            </div>
+            <div class="mt-1.5 text-sm font-bold text-ink-900">
+              {{ getPlayerName(m.p1_id) }}
+              <span class="num mx-1 text-brand-500">{{ m.s1 }}:{{ m.s2 }}</span>
+              {{ getPlayerName(m.p2_id) }}
+            </div>
+          </div>
+          <UiButton variant="dangerGhost" size="sm" class="shrink-0" @click="deleteMatch(m.id)">删除</UiButton>
+        </article>
+        <UiEmpty v-if="filteredMatches.length === 0" text="暂无比赛记录" />
+      </div>
+    </UiCard>
   </div>
 </template>
-
-<style scoped>
-.btn-primary { @apply inline-flex items-center justify-center h-[44px] px-6 rounded-xl font-bold text-sm transition-all bg-[#fbbf24] text-[#78350f] shadow-[0_4px_0_#d97706] active:translate-y-[2px] active:shadow-[0_2px_0_#d97706]; }
-.btn-home { @apply inline-flex items-center justify-center h-[44px] px-4 rounded-xl font-bold text-sm transition-all bg-[#60a5fa] text-white shadow-[0_4px_0_#2563eb] active:translate-y-[2px] active:shadow-[0_2px_0_#2563eb]; }
-.btn-danger { @apply inline-flex items-center justify-center h-[44px] px-4 rounded-xl font-bold text-sm transition-all bg-[#f87171] text-white shadow-[0_4px_0_#b91c1c] active:translate-y-[2px] active:shadow-[0_2px_0_#b91c1c]; }
-.btn-success { @apply inline-flex items-center justify-center h-[44px] px-4 rounded-xl font-bold text-sm transition-all bg-[#10b981] text-white shadow-[0_4px_0_#059669] active:translate-y-[2px] active:shadow-[0_2px_0_#059669]; }
-.btn-upload { @apply inline-flex items-center justify-center h-[44px] px-4 rounded-xl font-bold text-sm transition-all bg-[#3b82f6] text-white shadow-[0_4px_0_#1d4ed8] active:translate-y-[2px] active:shadow-[0_2px_0_#1d4ed8]; }
-.input-field { @apply w-full bg-gray-50 border-2 rounded-lg p-2 h-[44px]; }
-.card { @apply bg-white rounded-[20px] shadow-[0_8px_0_#d1d5db] border-2 border-[#f3f4f6]; }
-</style>

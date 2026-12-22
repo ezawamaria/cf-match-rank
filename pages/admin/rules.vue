@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { ArrowDown, ArrowUp, Calendar, Ruler } from 'lucide-vue-next';
 import { DEFAULT_RANKING_RULES, type RankingRule, type RankingRuleEnabled } from '~/shared/utils/ranking';
 import { normalizeSeasonSettings, type SeasonMode } from '~/shared/utils/season';
 
-const auth = useCookie('auth');
+definePageMeta({ layout: 'admin' });
+
 const { data, refresh } = await useFetch('/api/data');
 const { show } = useToast();
 
@@ -25,6 +27,14 @@ const ruleMeta: Record<RankingRule, string> = {
   diff: '净胜分 diff',
   headToHead: '交手记录',
 };
+
+const seasonOptions: { value: SeasonMode; label: string }[] = [
+  { value: 'off', label: '不启用赛季过滤' },
+  { value: 'dateRange', label: '仅统计指定日期范围' },
+  { value: 'recentDays', label: '仅统计当前日期前 N 天' },
+  { value: 'singleDateAfter', label: '统计指定日期之后（含当天）' },
+  { value: 'singleDateBefore', label: '统计指定日期之前（含当天）' },
+];
 
 watchEffect(() => {
   if (!data.value) return;
@@ -93,109 +103,90 @@ async function saveRules() {
 </script>
 
 <template>
-  <div v-if="!auth" class="min-h-screen flex items-center justify-center bg-gray-100">
-    <form action="/api/login" method="POST" class="bg-white p-8 rounded-[20px] shadow-[0_10px_25px_rgba(0,0,0,0.1)] w-[90%] max-w-[350px] text-center">
-      <h2 class="mb-5 font-black text-gray-700 text-2xl">🎾 管理登录</h2>
-      <input type="password" name="password" placeholder="请输入管理员密码" class="w-full p-3 mb-4 border-2 border-gray-200 rounded-xl outline-none">
-      <button class="w-full p-3 bg-blue-500 text-white border-none rounded-xl font-bold">进入管理系统</button>
-    </form>
-  </div>
-  <div class="max-w-4xl mx-auto p-4" v-else>
-    <div class="mb-4 flex items-center justify-between">
-      <NuxtLink to="/admin" class="btn-primary no-underline">返回导航</NuxtLink>
-      <NuxtLink to="/" class="btn-home no-underline">返回首页</NuxtLink>
-    </div>
+  <div v-if="data">
+    <UiPageHeader title="规则设置" subtitle="排名规则顺序与赛季统计范围" />
 
-    <div class="card p-6" v-if="data">
-      <h2 class="font-bold text-lg mb-4">📐 规则设置</h2>
-      <form class="space-y-6" @submit.prevent="saveRules">
-        <section>
-          <label class="text-xs font-bold text-gray-400">排行榜规则（从上到下依次比较）</label>
-          <div class="mt-2 space-y-2">
-            <div
-              v-for="(rule, index) in rankingRules"
-              :key="rule"
-              class="flex items-center justify-between border rounded-lg px-3 py-2 bg-gray-50"
-            >
-              <div class="font-semibold text-gray-700">{{ index + 1 }}. {{ ruleMeta[rule] }}</div>
-              <div class="flex items-center gap-3">
-                <label class="flex items-center gap-1 text-xs font-semibold text-gray-600">
-                  <input
-                    type="checkbox"
-                    :checked="index === 0 ? true : rankingRuleEnabled[rule] !== false"
-                    :disabled="index === 0"
-                    @change="handleRuleEnabledChange(rule, $event)"
-                  >
-                  {{ index === 0 ? '必选' : '启用' }}
-                </label>
-                <button type="button" class="move-btn" :disabled="index === 0" @click="moveRuleUp(index)">上移</button>
-                <button type="button" class="move-btn" :disabled="index === rankingRules.length - 1" @click="moveRuleDown(index)">下移</button>
-              </div>
-            </div>
+    <!-- 排名规则 -->
+    <UiCard title="排行榜规则" :icon="Ruler" accent="candy" subtitle="从上到下依次比较；第一项必选，其余可启用或停用" class="mb-5">
+      <div class="space-y-2">
+        <div
+          v-for="(rule, index) in rankingRules"
+          :key="rule"
+          class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-control border border-line bg-white"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="num w-6 h-6 rounded-full bg-paper text-ink-500 text-xs font-bold flex items-center justify-center shrink-0">{{ index + 1 }}</span>
+            <span class="font-bold text-sm text-ink-900 truncate">{{ ruleMeta[rule] }}</span>
           </div>
-        </section>
-
-        <section class="space-y-3">
-          <label class="text-xs font-bold text-gray-400">赛季设置（仅影响总榜展示，不影响用户手动日期筛选）</label>
-          <div class="space-y-2 text-sm">
-            <label class="flex items-center gap-2"><input v-model="seasonMode" type="radio" value="off"> 不启用赛季过滤</label>
-            <label class="flex items-center gap-2"><input v-model="seasonMode" type="radio" value="dateRange"> 仅统计指定日期范围</label>
-            <label class="flex items-center gap-2"><input v-model="seasonMode" type="radio" value="recentDays"> 仅统计当前日期前 N 天</label>
-            <label class="flex items-center gap-2"><input v-model="seasonMode" type="radio" value="singleDateAfter"> 统计指定日期之后（含当天）</label>
-            <label class="flex items-center gap-2"><input v-model="seasonMode" type="radio" value="singleDateBefore"> 统计指定日期之前（含当天）</label>
+          <div class="flex items-center gap-2 shrink-0">
+            <label class="inline-flex items-center gap-1.5 text-xs font-bold text-ink-500 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                :checked="index === 0 ? true : rankingRuleEnabled[rule] !== false"
+                :disabled="index === 0"
+                @change="handleRuleEnabledChange(rule, $event)"
+              >
+              {{ index === 0 ? '必选' : '启用' }}
+            </label>
+            <UiButton variant="secondary" size="sm" :disabled="index === 0" aria-label="上移" @click="moveRuleUp(index)">
+              <ArrowUp class="w-3.5 h-3.5" />
+            </UiButton>
+            <UiButton variant="secondary" size="sm" :disabled="index === rankingRules.length - 1" aria-label="下移" @click="moveRuleDown(index)">
+              <ArrowDown class="w-3.5 h-3.5" />
+            </UiButton>
           </div>
+        </div>
+      </div>
+    </UiCard>
 
-          <div v-if="seasonMode === 'dateRange'" class="pt-1">
-            <DateRangePicker
-              :start-date="seasonStartDate"
-              :end-date="seasonEndDate"
-              input-class="w-full p-2 border rounded"
-              placeholder="选择赛季日期范围"
-              @update:start-date="seasonStartDate = $event"
-              @update:end-date="seasonEndDate = $event"
-            />
-          </div>
+    <!-- 赛季设置 -->
+    <UiCard title="赛季设置" :icon="Calendar" accent="brand" subtitle="仅影响总榜展示，不影响用户手动日期筛选" class="mb-5">
+      <div class="space-y-2">
+        <label
+          v-for="option in seasonOptions"
+          :key="option.value"
+          class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-control border border-line bg-white cursor-pointer transition-colors has-[:checked]:border-brand-300 has-[:checked]:bg-brand-50/60"
+        >
+          <input v-model="seasonMode" type="radio" :value="option.value">
+          <span class="text-sm font-bold text-ink-700">{{ option.label }}</span>
+        </label>
+      </div>
 
-          <div v-if="seasonMode === 'singleDateAfter'" class="pt-1">
-            <label class="text-xs font-bold text-gray-400">起始日期</label>
-            <input
-              v-model="seasonStartDate"
-              type="date"
-              class="w-full p-2 border rounded"
-            >
-          </div>
+      <div v-if="seasonMode === 'dateRange'" class="pt-4">
+        <label class="field-label">赛季日期范围</label>
+        <DateRangePicker
+          :start-date="seasonStartDate"
+          :end-date="seasonEndDate"
+          input-class="field-input"
+          placeholder="选择赛季日期范围"
+          @update:start-date="seasonStartDate = $event"
+          @update:end-date="seasonEndDate = $event"
+        />
+      </div>
 
-          <div v-if="seasonMode === 'singleDateBefore'" class="pt-1">
-            <label class="text-xs font-bold text-gray-400">截止日期</label>
-            <input
-              v-model="seasonEndDate"
-              type="date"
-              class="w-full p-2 border rounded"
-            >
-          </div>
+      <div v-if="seasonMode === 'singleDateAfter'" class="pt-4">
+        <label class="field-label">起始日期</label>
+        <UiInput v-model="seasonStartDate" type="date" />
+      </div>
 
-          <div v-if="seasonMode === 'recentDays'" class="pt-1">
-            <label class="text-xs font-bold text-gray-400">天数</label>
-            <input
-              v-model.number="seasonRecentDays"
-              type="number"
-              min="1"
-              max="3650"
-              class="w-full p-2 border rounded"
-              placeholder="例如 30"
-            >
-          </div>
-        </section>
+      <div v-if="seasonMode === 'singleDateBefore'" class="pt-4">
+        <label class="field-label">截止日期</label>
+        <UiInput v-model="seasonEndDate" type="date" />
+      </div>
 
-        <button class="bg-gray-600 text-white py-2 rounded font-bold mt-2 w-full">保存规则设置</button>
-      </form>
-    </div>
+      <div v-if="seasonMode === 'recentDays'" class="pt-4">
+        <label class="field-label">天数</label>
+        <UiInput
+          :model-value="seasonRecentDays"
+          type="number"
+          :min="1"
+          :max="3650"
+          placeholder="例如 30"
+          @update:model-value="seasonRecentDays = Number($event)"
+        />
+      </div>
+    </UiCard>
+
+    <UiButton block size="lg" @click="saveRules">保存规则设置</UiButton>
   </div>
 </template>
-
-<style scoped>
-.btn-primary { @apply inline-flex items-center justify-center h-[44px] px-6 rounded-xl font-bold text-sm transition-all bg-[#fbbf24] text-[#78350f] shadow-[0_4px_0_#d97706] active:translate-y-[2px] active:shadow-[0_2px_0_#d97706]; }
-.btn-home { @apply inline-flex items-center justify-center h-[44px] px-4 rounded-xl font-bold text-sm transition-all bg-[#60a5fa] text-white shadow-[0_4px_0_#2563eb] active:translate-y-[2px] active:shadow-[0_2px_0_#2563eb]; }
-.card { @apply bg-white rounded-[20px] shadow-[0_8px_0_#d1d5db] border-2 border-[#f3f4f6]; }
-.move-btn { @apply px-3 py-1 rounded bg-white border text-sm font-semibold text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed; }
-</style>
