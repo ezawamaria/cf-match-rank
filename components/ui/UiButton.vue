@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 通用按钮：支持 primary / secondary / ghost / danger / dangerGhost / success / accent 六种风格。
+// 通用按钮：支持 primary / secondary / ghost / danger / success / accent 六种风格。
 import type { RouteLocationRaw } from 'vue-router';
 
 const props = withDefaults(defineProps<{
