@@ -151,11 +151,8 @@ async function smoke(base) {
 }
 
 if (!process.env.WORKERS_SKIP_BUILD) await run(npm, ['run', 'build'])
+// 从完全无表的本地 D1 启动，验证生产首次请求可以自动建表和写入默认数据。
 await rm(persist, { recursive: true, force: true })
-await run(npx, [
-  'wrangler', 'd1', 'migrations', 'apply', 'cf-match-rank-local', '--local',
-  '--config', 'tests/workers/wrangler.local.jsonc', '--persist-to', persist, '--force',
-])
 
 const port = await freePort()
 const server = spawn(npx, [
