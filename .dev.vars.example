@@ -1,0 +1,2 @@
+# 本地 Wrangler 开发使用的管理员口令；生产请在 Cloudflare 配置同名 Secret。
+ADMIN_PASSWORD=change-me

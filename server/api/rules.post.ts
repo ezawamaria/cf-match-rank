@@ -1,10 +1,10 @@
 import { defineEventHandler, readFormData } from 'h3';
-import { settings } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
-import { loadState } from '~/server/utils/state';
-import { DEFAULT_RANKING_RULES, type RankingRule, type RankingRuleEnabled } from '~/shared/utils/ranking';
-import { normalizeSeasonSettings, type SeasonSettings } from '~/shared/utils/season';
+import { settings } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
+import { loadState } from '~~/server/utils/state';
+import { DEFAULT_RANKING_RULES, type RankingRule, type RankingRuleEnabled } from '#shared/utils/ranking';
+import { normalizeSeasonSettings, type SeasonSettings } from '#shared/utils/season';
 
 export default defineEventHandler(async (event) => {
   checkAuth(event);

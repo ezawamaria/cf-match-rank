@@ -1,8 +1,8 @@
 import { createError, defineEventHandler, readFormData } from 'h3';
 import { sql } from 'drizzle-orm';
-import { matches } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
+import { matches } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
 
 /**
  * 新增或更新比赛比分记录。
@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
 
   const id = formData.get('id')?.toString();
   const matchData = {
-    date: formData.get('date')?.toString() || new Date().toISOString().split('T')[0],
+    date: formData.get('date')?.toString() || new Date().toISOString().split('T')[0]!,
     group: formData.get('group')?.toString() || '',
     p1Id: Number(formData.get('p1_id')),
     p2Id: Number(formData.get('p2_id')),

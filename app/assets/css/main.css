@@ -1,0 +1,229 @@
+@import "tailwindcss";
+
+@theme {
+  /* 主色：电光蓝 */
+  --color-brand-50: #EEF3FF;
+  --color-brand-100: #DCE6FF;
+  --color-brand-200: #B9CEFF;
+  --color-brand-300: #8FADFF;
+  --color-brand-400: #5C84FF;
+  --color-brand-500: #2B5BFF;
+  --color-brand-600: #1F49E6;
+  --color-brand-700: #183FC7;
+  --color-brand-800: #1234A3;
+  --color-brand-900: #0E2A80;
+
+  /* 点缀色：荧光橙 / 网球黄绿 / 亮紫 / 玫粉 */
+  --color-flame-50: #FFF1EB;
+  --color-flame-100: #FFE0D3;
+  --color-flame-500: #FF6A3D;
+  --color-flame-600: #E8552A;
+  --color-ball: #C6F432;
+  --color-ball-soft: #F1FBCB;
+  --color-ball-ink: #1A2E05;
+  --color-grape-50: #F1ECFF;
+  --color-grape-500: #7C4DFF;
+  --color-grape-600: #6938F0;
+  --color-candy-50: #FFEBF2;
+  --color-candy-500: #FF4D8D;
+  --color-candy-600: #E83877;
+
+  /* 文本与中性色 */
+  --color-ink-900: #141B2D;
+  --color-ink-700: #3D465A;
+  --color-ink-500: #6B7488;
+  --color-ink-400: #8A93A6;
+  --color-ink-300: #AEB5C4;
+  --color-paper: #FFF8EE;
+  --color-paper-soft: #FFFDF8;
+  --color-paper-deep: #FBEFDC;
+  --color-line: #EAE3D5;
+  --color-line-strong: #D8CFBD;
+
+  /* 语义色：胜 / 平 / 负 */
+  --color-win: #16A34A;
+  --color-win-soft: #E8F7EE;
+  --color-draw: #64748B;
+  --color-draw-soft: #EEF2F6;
+  --color-loss: #DC2626;
+  --color-loss-soft: #FDECEC;
+
+  /* 奖牌色 */
+  --color-gold: #F5A524;
+  --color-gold-soft: #FFF4DE;
+  --color-gold-ink: #8A5A00;
+  --color-silver: #9AA4B2;
+  --color-silver-soft: #EEF1F5;
+  --color-silver-ink: #4A5468;
+  --color-bronze: #C2783A;
+  --color-bronze-soft: #FBEDE2;
+  --color-bronze-ink: #7A3F12;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-display: "SF Pro Display", "Helvetica Neue", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --shadow-card: 0 1px 2px rgba(20, 27, 45, 0.04), 0 10px 28px rgba(43, 91, 255, 0.08);
+  --shadow-card-hover: 0 14px 34px rgba(43, 91, 255, 0.14);
+  --shadow-pop: 0 16px 40px rgba(20, 27, 45, 0.16);
+
+  --animate-fade-in-up: fade-in-up 0.35s ease-out both;
+  --animate-fade-in-down: fade-in-down 0.35s ease-out both;
+  --animate-pop-in: pop-in 0.2s ease-out both;
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in-down {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@layer base {
+  :root {
+    --page-bg: #FFF8EE;
+    --card-bg: #FFFFFF;
+    --card-border: #EAE3D5;
+    --title-color: #2B5BFF;
+    --title-shadow: 0 6px 20px rgba(43, 91, 255, 0.22);
+    --notice-bg: #C6F432;
+    --notice-color: #1A2E05;
+    --loose-title: #141B2D;
+    --loose-muted: #8A93A6;
+    --loose-shadow: none;
+  }
+
+  /* 自定义背景图模式：卡片半透明、标题反白，保证任意背景图上都可读 */
+  .page-shell--bg {
+    --card-bg: rgba(255, 255, 255, 0.9);
+    --card-border: rgba(255, 255, 255, 0.65);
+    --title-color: #FFFFFF;
+    --title-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+    --notice-bg: #C6F432;
+    --notice-color: #1A2E05;
+    --loose-title: #FFFFFF;
+    --loose-muted: rgba(255, 255, 255, 0.88);
+    --loose-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply font-sans text-ink-700 antialiased;
+    background-color: var(--page-bg);
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  /* Tailwind 4 恢复 v3 的按钮指针行为。 */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: #C6F432;
+    color: #1A2E05;
+  }
+
+  :focus-visible {
+    outline: 2px solid #2B5BFF;
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: #2B5BFF;
+  }
+}
+
+@layer components {
+  /* 通用卡片表面 */
+  .surface-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* 毛玻璃只在自定义背景图模式下启用 */
+  .page-shell--bg .surface-card {
+    backdrop-filter: blur(10px);
+  }
+
+  /* 表单控件 */
+  .field-input {
+    @apply w-full h-11 px-3.5 rounded-control bg-white border border-line text-sm text-ink-900 placeholder:text-ink-400 outline-hidden transition-all;
+  }
+
+  .field-input:focus {
+    @apply border-brand-400 ring-4 ring-brand-500/15;
+  }
+
+  .field-input:disabled {
+    @apply bg-paper-soft text-ink-400 cursor-not-allowed;
+  }
+
+  .field-label {
+    @apply block text-xs font-bold text-ink-500 mb-1.5;
+  }
+
+  /* 超粗斜体标题 */
+  .display-title {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+  }
+
+  /* 等宽数字：积分、比分、名次 */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .icon-chip {
+    @apply inline-flex items-center justify-center w-8 h-8 rounded-xl shrink-0;
+  }
+
+  .site-title {
+    color: var(--title-color);
+    text-shadow: var(--title-shadow);
+  }
+
+  .site-notice {
+    background: var(--notice-bg);
+    color: var(--notice-color);
+  }
+
+  .loose-title {
+    color: var(--loose-title);
+    text-shadow: var(--loose-shadow);
+  }
+
+  .loose-muted {
+    color: var(--loose-muted);
+    text-shadow: var(--loose-shadow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

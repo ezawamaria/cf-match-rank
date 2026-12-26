@@ -1,9 +1,9 @@
 import { createError, defineEventHandler, isError, readFormData } from 'h3';
 import { sql } from 'drizzle-orm';
-import { matches, players } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
-import { loadState } from '~/server/utils/state';
+import { matches, players } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
+import { loadState } from '~~/server/utils/state';
 
 type ImportRecord = {
   date: string;
@@ -151,7 +151,7 @@ function decodeBestEffort(bytes: Uint8Array) {
   }
 
   candidates.sort((a, b) => a.score - b.score);
-  return candidates[0].text;
+  return candidates[0]!.text;
 }
 
 function parseCsvRecords(raw: string) {
@@ -179,17 +179,19 @@ function parseTabularTextRecords(raw: string) {
 }
 
 function getUint16LE(bytes: Uint8Array, offset: number) {
-  return bytes[offset] | (bytes[offset + 1] << 8);
+  return bytes[offset]! | (bytes[offset + 1]! << 8);
 }
 
 function getUint32LE(bytes: Uint8Array, offset: number) {
-  return (bytes[offset]) | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24);
+  return (bytes[offset]!) | (bytes[offset + 1]! << 8) | (bytes[offset + 2]! << 16) | (bytes[offset + 3]! << 24);
 }
 
 async function inflateRawData(compressed: Uint8Array) {
   const DecompressionStreamCtor = globalThis.DecompressionStream;
   if (typeof DecompressionStreamCtor === 'function') {
-    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStreamCtor('deflate-raw'));
+    const buffer = new ArrayBuffer(compressed.byteLength);
+    new Uint8Array(buffer).set(compressed);
+    const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStreamCtor('deflate-raw'));
     const inflated = await new Response(stream).arrayBuffer();
     return new Uint8Array(inflated);
   }
@@ -279,7 +281,7 @@ function parseSharedStrings(xml: string) {
   const shared: string[] = [];
   const matches = xml.match(/<si[\s\S]*?<\/si>/g) || [];
   for (const item of matches) {
-    const textBits = [...item.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]);
+    const textBits = [...item.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1] || '');
     shared.push(decodeXmlEntities(textBits.join('')));
   }
   return shared;
@@ -291,7 +293,7 @@ function parseDateStyleIndexes(stylesXml: string) {
 
   for (const match of stylesXml.matchAll(/<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]+)"/g)) {
     const numFmtId = Number(match[1]);
-    const formatCode = match[2].toLowerCase();
+    const formatCode = (match[2] || '').toLowerCase();
     if (/[ymdhis]/.test(formatCode)) {
       customDateNumFmt.add(numFmtId);
     }
@@ -505,7 +507,7 @@ export default defineEventHandler(async (event) => {
           createdAt: new Date(),
         }).returning({ id: players.id });
 
-        const newPlayer = { id: inserted[0].id, name: playerName, groups: [group] };
+        const newPlayer = { id: inserted[0]!.id, name: playerName, groups: [group] };
         playersByName.set(playerName, newPlayer);
         return newPlayer;
       }

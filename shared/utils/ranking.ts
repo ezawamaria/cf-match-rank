@@ -153,20 +153,23 @@ export function buildStandings({ groups, players, matches, rankingRules, ranking
   const rules = buildActiveRankingRules(rankingRules, rankingRuleEnabled);
 
   Object.keys(result).forEach((group) => {
-    result[group].forEach((item) => {
+    const table = result[group];
+    if (!table) return;
+
+    table.forEach((item) => {
       item.losses = item.matches - item.wins - item.draws;
     });
 
     const groupMatches = matches.filter((match) => match.group === group);
     const comparator = createComparator(groupMatches, rules);
-    result[group].sort(comparator);
+    table.sort(comparator);
 
-    result[group].forEach((player, idx) => {
+    table.forEach((player, idx) => {
       if (idx === 0) {
         player.rank = 1;
         return;
       }
-      const prev = result[group][idx - 1];
+      const prev = table[idx - 1]!;
       player.rank = compareByRankingRules(prev, player, groupMatches, rules) === 0 ? prev.rank : idx + 1;
     });
   });

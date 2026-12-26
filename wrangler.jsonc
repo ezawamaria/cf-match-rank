@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "cf-match-rank",
+  "compatibility_date": "2026-12-26",
+  "workers_dev": true,
+  "preview_urls": true,
+  "previews": {},
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tennis-rank-db",
+      "database_id": "${CLOUDFLARE_D1_DATABASE_ID}",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

@@ -1,129 +1,136 @@
-# 🎾 TennisRank Edge (Cloudflare D1 版)
+# 🎾 TennisRank Edge
 
-这是一个基于 **Nuxt 3** 全栈框架开发的现代化网球积分排名系统。它采用了 **垂直切片架构 (Vertical Slice Architecture)**，专为 **Cloudflare Pages** 和 **D1 (边缘 SQL 数据库)** 打造，拥有极致的性能、极低的延迟和完美的移动端适配。
+基于 **Nuxt 4 + Cloudflare Workers + D1** 的网球积分排名系统。前台数据公开免登录，后台保留单一管理员口令，支持球员、组别、比赛、排行榜规则、赛季过滤和网站设置管理。
 
-## 🌟 技术栈
+## 技术栈
 
-- **框架**: Nuxt 3 (Vue 3 + Nitro)
-- **数据库**: Cloudflare D1 (SQLite at the Edge)
-- **ORM**: Drizzle ORM
-- **UI**: Tailwind CSS + Lucide Icons
-- **架构**: 垂直切片 (按业务功能分层) + SWR 缓存策略
+- **应用**：Nuxt 4、Vue 3、TypeScript
+- **服务端**：Nitro `cloudflare_module`、H3
+- **托管**：Cloudflare Workers Static Assets
+- **数据库**：Cloudflare D1 + Drizzle ORM
+- **UI**：Tailwind CSS 4、`@lucide/vue`
+- **日期组件**：flatpickr 本地依赖，无运行时 CDN
+- **测试**：Vitest + Wrangler 本地 Workers/D1 集成测试
 
----
+## 功能与兼容约定
 
-## 🚀 部署指南 (Cloudflare Pages + GitHub)
+- 保留 `/`、`/player/[id]`、`/admin` 及全部原后台页面。
+- 保留原 `/api/*` 路径、FormData 字段、响应结构和 `auth` Cookie。
+- 保留现有积分、胜平负、净胜分、相互战绩排序逻辑。
+- 保留标题、公告、背景图 URL、favicon、排行榜规则和赛季设置。
+- 使用原 D1 时，数据库名与绑定分别为 `tennis-rank-db`、`DB`，不需要迁出或重建数据。
 
-请严格按照以下步骤操作，将项目部署到 Cloudflare Pages。
+完整实施和校验方案见 [`docs/REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md)。
 
-### 第一步：准备 GitHub 仓库
+## 本地开发
 
-1. 在 GitHub 上创建一个新的仓库（例如 `tennis-rank-edge`）。
-2. 在本地项目根目录初始化 Git 并提交代码：
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit"
-   git branch -M main
-   git remote add origin https://github.com/你的用户名/tennis-rank-edge.git
-   git push -u origin main
-   ```
+要求 Node.js 24（其他版本需满足 `package.json` 的 `engines`）。
 
-### 第二步：创建 Cloudflare D1 数据库
-
-你需要先在 Cloudflare 上创建一个数据库，并获取它的 ID。
-
-1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)。
-2. 进入 **Workers & Pages** -> **D1**。
-3. 点击 **Create database**。
-4. 命名为 `tennis-rank-db`，点击创建。
-5. **重要**：复制生成的 `Database ID`。
-6. 记下刚才复制的 `Database ID`，后续在 Cloudflare Pages 的 **Settings -> Functions -> D1 bindings** 中直接选择该数据库并绑定变量名 `DB`（无需在仓库中提交 wrangler 配置文件）。
-
-### 第三步：连接 Cloudflare Pages
-
-1. 回到 Cloudflare Dashboard，进入 **Workers & Pages** -> **Overview**。
-2. 点击 **Create application** -> **Pages** -> **Connect to Git**。
-3. 选择你的 GitHub 账号和刚才创建的仓库 (`tennis-rank-edge`)。
-4. **配置构建设置 (Build settings)**：
-   - **Framework preset**: 选择 `Nuxt`。
-   - **Build command**: `npm run build`
-   - **Build output directory**: `dist`
-5. 点击 **Save and Deploy**。
-
-*注意：第一次部署可能会成功，但应用会报错，因为数据库绑定还没生效，且表结构还没创建。这是正常的。*
-
-### 第四步：配置数据库绑定 (Binding)
-
-通过 Pages 界面连接 Git 部署时，需要在 Dashboard 手动添加 D1 绑定。
-
-1. 在你的 Pages 项目页面，点击 **Settings** -> **Functions**。
-2. 找到 **D1 database bindings** 部分。
-3. 点击 **Add binding** (或 Edit)。
-   - **Variable name**: 输入 `DB` (必须是大写，与代码一致)。
-   - **D1 database**: 选择你刚才创建的 `tennis-rank-db`。
-4. 点击 **Save**。
-5. 转到 **Deployments** 标签页，点击最新的部署右侧的三个点，选择 **Retry deployment** (重新部署) 以使绑定生效。
-
-### 第五步：初始化数据库表结构 (Schema Migration)
-
-现在应用已经运行在边缘节点了，但数据库是空的。我们需要在本地生成 SQL 文件并推送到远程 D1 数据库。
-
-1. 在本地生成 SQL 迁移文件：
-   ```bash
-   npm run db:generate
-   ```
-   这会在项目根目录生成一个 `drizzle` 文件夹，里面包含 SQL 文件。
-
-2. 将表结构应用到远程 Cloudflare D1 数据库：
-   *(你需要先在本地安装 Wrangler CLI 并登录：`npm install -g wrangler` 然后 `wrangler login`)*
-   
-   ```bash
-   npx wrangler d1 migrations apply tennis-rank-db --remote
-   ```
-   *系统会提示你确认，按 `y` 回车。*
-
-### 🎉 完成！
-
-打开 Cloudflare Pages 提供的域名（例如 `https://tennis-rank-edge.pages.dev`），你应该能看到应用已成功运行。
-
----
-
-## 🛠️ 本地开发 (Local Development)
-
-如果你想在本地运行并测试：
-
-1. 安装依赖：
-   ```bash
-   npm install
-   ```
-
-2. 确保 Cloudflare Pages 项目中已添加 D1 绑定（变量名 `DB`）。
-
-3. 生成本地开发用的 D1 数据库结构：
-   ```bash
-   npm run db:generate
-   npm run db:push:local
-   ```
-
-4. 启动开发服务器：
-   ```bash
-   npm run dev
-   ```
-   Nuxt 会自动模拟 Cloudflare 环境。
-
----
-
-## 📂 目录结构 (垂直切片)
-
+```bash
+npm ci
+cp .env.example .env
+cp .dev.vars.example .dev.vars
 ```
-/
-├── features/               # 🚀 业务功能模块
-│   ├── ranking/            # 排行榜功能
-│   └── match-manager/      # 比赛录入功能
-├── shared/                 # 🛠️ 共享代码
-│   ├── database/           # 数据库 Schema
-│   └── components/         # 通用 UI 组件
-├── server/                 # ⚡ 后端 API (Nitro)
-└── pages/                  # 🛣️ 页面路由
+
+在 `.env` 中设置 D1 Database ID。仅做本地开发时可使用任意格式正确的 UUID；远程操作必须使用真实 ID。在 `.dev.vars` 中设置本地 `ADMIN_PASSWORD`。
+
+初始化本地 D1 并启动开发服务：
+
+```bash
+npm run db:migrate:local
+npm run dev
+```
+
+以真实 Workers 构建产物预览：
+
+```bash
+npm run build
+npm run preview
+```
+
+## 测试
+
+```bash
+# 类型检查
+npm run typecheck
+
+# 排名与赛季单元测试
+npm run test:unit
+
+# 生产构建 + 临时本地 D1 + 真实 Workers 业务回归
+npm run test:workers
+```
+
+集成测试只使用 `.wrangler/integration` 下的本地模拟 D1，不连接远程数据库，也不需要 Cloudflare 登录。它会验证 SSR、空库初始化、鉴权、球员/组别/比赛增删改、排行榜、网站与规则设置、CSV 导出和删除一致性。
+
+## 通过 GitHub 部署到 Cloudflare Workers
+
+### 1. 创建 Workers 项目并连接仓库
+
+在 Cloudflare Dashboard 的 **Workers & Pages → Create application → Workers → Import a repository** 中选择本仓库。
+
+构建设置：
+
+- **Node version**：`24`
+- **Build command**：`npm ci && npm run build`
+- **Deploy command**：`npx wrangler --cwd .output deploy`
+
+Nuxt 会在 `.output/server/wrangler.json` 生成最终 Worker 入口与静态资源配置，Wrangler 自动合并根目录 `wrangler.jsonc` 中的 D1 绑定。
+
+### 2. 配置变量与 Secret
+
+在 Workers 的构建设置和环境变量中配置：
+
+| 名称 | 类型 | 值 |
+| --- | --- | --- |
+| `NODE_VERSION` | 构建变量 | `24` |
+| `CLOUDFLARE_D1_DATABASE_ID` | 构建/部署变量 | 原 `tennis-rank-db` 的 Database ID |
+| `ADMIN_PASSWORD` | Runtime Secret | 原后台管理员口令 |
+
+实际数据库 ID 和密码不得提交到 Git。根目录 `wrangler.jsonc` 通过 `${CLOUDFLARE_D1_DATABASE_ID}` 读取数据库 ID。
+
+### 3. 预览并切换域名
+
+先使用 Preview URL 或 `workers.dev` 验证前台、API 和后台。确认数据读取正常后，再把原域名绑定到新 Workers。
+
+**原 D1 已有数据时不要重新初始化，也不需要执行本仓库的初始化迁移。** `migrations/0001_initial_schema.sql` 用于本地测试或全新数据库。只有确认线上结构后，才可手工执行远程迁移：
+
+```bash
+npm run db:migrate:remote
+```
+
+### 4. 命令行部署（可选）
+
+```bash
+export CLOUDFLARE_D1_DATABASE_ID="原 D1 Database ID"
+npx wrangler login
+npm run deploy
+```
+
+## 常用脚本
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run dev` | Nuxt 开发服务 |
+| `npm run build` | Workers 生产构建 |
+| `npm run preview` | 本地运行 Workers 构建产物 |
+| `npm run deploy` | 构建并部署 Workers |
+| `npm run typecheck` | Nuxt/Vue/服务端类型检查 |
+| `npm run test:unit` | 单元测试 |
+| `npm run test:workers` | Workers + 本地 D1 集成测试 |
+| `npm run db:generate` | 根据 Drizzle Schema 生成新的 SQL 草案 |
+| `npm run db:migrate:local` | 应用本地初始化/迁移 |
+| `npm run cf-typegen` | 生成 Cloudflare 绑定类型 |
+
+## 目录结构
+
+```text
+app/                    # Nuxt 4 应用、页面、组件和样式
+server/api/             # 公开与后台 API
+server/utils/           # 鉴权、D1、应用状态
+shared/                 # Drizzle Schema、排名与赛季共享逻辑
+migrations/             # 本地/新库初始化 SQL
+tests/unit/             # 纯逻辑单元测试
+tests/workers/          # 真实 Workers 集成测试
+wrangler.jsonc          # Workers 与 D1 配置
 ```
