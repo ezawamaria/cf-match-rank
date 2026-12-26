@@ -105,21 +105,27 @@ Worker 名称必须与 `wrangler.jsonc` 一致，绑定名称必须是大写 `DB
 
 不需要配置 `CLOUDFLARE_D1_DATABASE_ID`、`NODE_VERSION` 或其他应用变量。仓库根目录的 `.nvmrc` 已声明 Node 24。
 
-### 4. 连接 GitHub 仓库
+### 4. 连接 GitHub 仓库（Workers Builds）
 
-进入 **Settings → Builds → Connect**，选择本仓库，生产分支使用 `main`：
+进入 **Settings → Build → Connect**，选择本仓库，生产分支使用 `main`。在“构建设置”页面按以下值填写：
 
-- **Root directory**：留空。
-- **Build command**：`npm ci && npm run build`。
-- **Deploy command**：`npx wrangler --cwd .output deploy`。
+| 界面字段 | 填写内容 | 说明 |
+| --- | --- | --- |
+| 项目名称 | `cf-match-rank` | 必须与 `wrangler.jsonc` 的 `name` 一致，否则构建报错 |
+| 构建命令 | `npm run build` | 默认命令即可；Nitro 会生成 `.output` 和 Wrangler 重定向配置 |
+| 部署命令 | `npx wrangler deploy` | 默认命令即可；在根目录执行，通过重定向配置读取 `.output/server/wrangler.json` |
+| 预览命令 | `npx wrangler versions upload` | **建议替换默认的 `npx wrangler preview`**（原因见下方说明） |
+| 路径（高级设置 → 路径） | `/` 或留空 | 仓库根目录 |
+| API 令牌（高级设置） | 保持自动生成的 `cf-match-rank build token` | 不要手动换成无权限的令牌 |
+| 变量名称（高级设置 → 构建变量） | **留空，不添加** | 这里是 CI 构建变量，不是运行时 `ADMIN_PASSWORD` |
 
-不需要添加构建变量。Nuxt 会在 `.output` 生成 Worker 入口和静态资源；部署时只继承后台名为 `DB` 的 D1 绑定。
+**为什么预览命令改为 `npx wrangler versions upload`？**
+默认的 `npx wrangler preview` 属于新版 Worker Previews，官方明确其**不继承生产环境的 D1 绑定和 Secret**，且需要 `database_id`。改成 `npx wrangler versions upload` 后会生成版本预览链接（Version URL），并直接继承生产 Worker 已绑定的 `DB` 和 `ADMIN_PASSWORD`。
+注意：该命令要求 Worker 已至少成功部署过一次（请先确认 `main` 生产分支首次构建成功）；预览链接直接操作绑定的 `DB` 数据库，不要在预览环境乱改生产数据。
 
 ### 5. 验证并绑定域名
 
-先通过 `workers.dev` 或 Preview URL 检查前台数据、球员详情、后台登录和 CSV 导出，再绑定域名。
-
-注意：如果 Preview 也继承生产 `DB` 绑定，预览中的增删改会直接影响该数据库，不要随意写入测试数据。
+先通过 `workers.dev` 检查前台数据、球员详情、后台登录（依赖 `ADMIN_PASSWORD`）和 CSV 导出，再绑定域名。
 
 ### 6. 命令行部署（可选）
 
@@ -130,16 +136,45 @@ npx wrangler login
 npm run deploy
 ```
 
-部署会继承现有 `DB` 绑定，不需要传入数据库 ID。
+`npm run deploy` 等价于 `npm run build && wrangler deploy`，部署会继承现有 `DB` 绑定，不需要传入数据库 ID。
+
+## 部署到 Cloudflare Pages（备选方案）
+
+Pages 仍在维护可用，但界面字段与 Workers Builds 完全不同：**Pages 只有“构建命令”和“构建输出目录”，没有“部署命令 / 预览命令”字段**（那两个字段属于 Workers Builds 页面，不要混用）。
+
+### 方式 A：Pages Git 集成（连接 GitHub 仓库自动部署）
+
+在 **Workers & Pages → Create → Pages（导入现有仓库）** 中连接本仓库，构建配置填写：
+
+| 字段 | 填写内容 |
+| --- | --- |
+| 项目名称 | 自定义（例如 `cf-match-rank-pages`） |
+| 生产分支 | `main` |
+| 框架预设 | `None`（无） |
+| 构建命令 | `npm run build:pages`（即 `nuxt build --preset cloudflare_pages`） |
+| 构建输出目录 | `dist`（不能填 `.output`） |
+| 根目录 | `/`（留空） |
+
+保存并首次部署后，进入 Pages 项目的 **设置 → 绑定（Bindings）** 添加 D1 绑定（名称 `DB`，选择数据库），进入 **设置 → 变量和机密** 添加 `ADMIN_PASSWORD`（机密类型），然后在 **部署（Deployments）** 里点“重试部署”或再推一次提交使其生效。
+
+### 方式 B：本地构建后用命令行直传 Pages（Direct Upload）
+
+```bash
+npm run deploy:pages -- --project-name <你的Pages项目名>
+```
+
+首次执行会提示自动创建该 Pages 项目。之后仍需在 Pages 后台按方式 A 配好 `DB` 绑定和 `ADMIN_PASSWORD` Secret。注意：Pages 的 D1 和 Secret 是项目级配置，与 Workers 项目的配置互不相通；同一个域名同一时间只能绑定在 Workers 或 Pages 其中一个上面。
 
 ## 常用脚本
 
 | 命令 | 用途 |
 | --- | --- |
 | `npm run dev` | Nuxt 开发服务 |
-| `npm run build` | Workers 生产构建 |
+| `npm run build` | Workers 生产构建（默认预设 `cloudflare_module`） |
+| `npm run build:pages` | Pages 生产构建（预设 `cloudflare_pages`，输出 `dist`） |
 | `npm run preview` | 使用独立本地 D1 运行 Workers 构建产物 |
-| `npm run deploy` | 构建并部署 Workers |
+| `npm run deploy` | 构建并使用根目录 `wrangler deploy` 部署 Workers |
+| `npm run deploy:pages` | 构建 Pages 产物并通过 `wrangler pages deploy dist` 直传 |
 | `npm run typecheck` | Nuxt/Vue/服务端类型检查 |
 | `npm run test:unit` | 单元测试 |
 | `npm run test:workers` | Workers + 本地 D1 集成测试 |

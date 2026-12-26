@@ -9,8 +9,10 @@
   "scripts": {
     "dev": "nuxt dev",
     "build": "nuxt build",
+    "build:pages": "nuxt build --preset cloudflare_pages",
     "preview": "wrangler dev --config tests/workers/wrangler.local.jsonc --env-file .dev.vars",
-    "deploy": "npm run build && wrangler --cwd .output deploy",
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:pages": "npm run build:pages && wrangler pages deploy dist",
     "typecheck": "nuxt typecheck",
     "test": "npm run test:unit && npm run test:workers",
     "test:unit": "vitest run",
