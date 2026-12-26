@@ -23,19 +23,24 @@
 
 完整实施和校验方案见 [`docs/REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md)。
 
-## D1 绑定方式
+## D1 绑定方式（纯手动绑定，代码仓库不声明数据库）
 
-根目录 `wrangler.jsonc` 仅声明：
+根目录 `wrangler.jsonc` **不包含 `d1_databases`**，因此部署脚本不会触发任何数据库自动创建、自动绑定或继承校验。配置里只通过上传元数据声明保留已有 D1 绑定：
 
-```json
+```jsonc
 {
-  "d1_databases": [{ "binding": "DB" }]
+  "unsafe": {
+    "metadata": {
+      "keep_bindings": ["d1"]
+    }
+  }
 }
 ```
 
-Cloudflare 会在后续部署中继承 Worker 已有的 `DB` 绑定，因此可直接在后台切换所连接的数据库，无需修改代码或配置环境变量。全新 Worker 如果尚未绑定 D1，当前 Wrangler 也支持在首次部署时自动创建。
-
-Worker 首次收到动态请求时，会通过 D1 `batch()` 幂等执行 `CREATE TABLE/INDEX IF NOT EXISTS`。全新空库会自动建表并写入默认数据，已有数据库不会清空或重建，不需要手工执行 SQL。
+这意味着：
+- D1 数据库的创建、建表和绑定 **100% 由你在 Cloudflare 后台手动完成**。
+- 每次 `wrangler deploy` 只上传代码和静态资源，并通过 `keep_bindings: ["d1"]` 原样保留你在后台手动绑定的 `DB`，不会改动或删除它。
+- 数据库结构可用 `migrations/0001_initial_schema.sql` 在 D1 控制台手动执行创建（全部是 `CREATE ... IF NOT EXISTS`）。代码里默认配置和示例球员使用幂等写入（`onConflictDoNothing`），不会覆盖或重复插入已有数据。
 
 本地测试使用独立的 `tests/workers/wrangler.local.jsonc`。其中的数据库名称和全零 UUID 只用于本地模拟 D1，与生产资源无关。
 
@@ -76,67 +81,58 @@ npm run test:workers
 
 ## 在 Cloudflare 后台部署
 
-### 1. 准备 D1
+### 1. 手动创建 D1 并执行建表 SQL
 
-可以直接选择现有 `tennis-rank-db`，也可以新建 D1：
+1. 在 Cloudflare 后台进入 **D1 → SQL 数据库（D1 Database）**，点 **创建（Create）**，自己起个名字（也可以用已有数据库）。
+2. 创建后进入该数据库的 **控制台（Console）**，把仓库里 [`migrations/0001_initial_schema.sql`](migrations/0001_initial_schema.sql) 的内容完整粘贴进去并点 **执行（Run）**，即可手动创建好全部表和索引。
+   - 该脚本全部是 `CREATE TABLE/INDEX IF NOT EXISTS`，对已有库重复执行也不会破坏数据。
 
-- **原数据库**：直接使用，不清空、不重建数据。
-- **全新数据库**：绑定后首次访问自动建表并写入默认数据，不需要在 D1 Console 手工执行 SQL。
+### 2. 在 Worker 后台手动绑定 D1 和密码
 
-现有数据结构继续作为兼容契约，本次没有为追求“升级”而重写表结构。
+点进 **Workers & Pages → Worker `cf-match-rank`**（名称必须与 `wrangler.jsonc` 的 `name` 一致），进入 **设置（Settings）→ 绑定（Bindings）**：
 
-### 2. 创建 Worker 并绑定 D1
+1. 确认作用域为 **Production（生产）**。
+2. 添加 **D1 database** 绑定：变量名称填大写 **`DB`**，选择第 1 步刚创建好的数据库。
+3. 点击 **保存并部署（Save and deploy）**，确保绑定出现在当前生效版本中。
 
-在 **Workers & Pages** 创建名为 `cf-match-rank` 的 Worker，然后进入 **Settings → Bindings**：
-
-1. 添加 **D1 database** 绑定。
-2. Variable name 填写 `DB`。
-3. 在下拉列表选择原数据库或新数据库。
-
-Worker 名称必须与 `wrangler.jsonc` 一致，绑定名称必须是大写 `DB`。
-
-### 3. 配置唯一 Secret
-
-进入 **Settings → Variables and Secrets**，添加：
+然后进入 **设置 → 变量和机密（Variables and Secrets）**，在 **Production** 作用域添加唯一 Secret：
 
 | 名称 | 类型 | 值 |
 | --- | --- | --- |
 | `ADMIN_PASSWORD` | Secret | 后台管理员口令 |
 
-不需要配置 `CLOUDFLARE_D1_DATABASE_ID`、`NODE_VERSION` 或其他应用变量。仓库根目录的 `.nvmrc` 已声明 Node 24。
+不需要配置任何其他应用变量或构建变量。
 
-### 4. 连接 GitHub 仓库（Workers Builds）
+### 3. 连接 GitHub 仓库（Workers Builds）
 
 进入 **Settings → Build → Connect**，选择本仓库，生产分支使用 `main`。在“构建设置”页面按以下值填写：
 
-| 界面字段 | 填写内容 | 说明 |
-| --- | --- | --- |
-| 项目名称 | `cf-match-rank` | 必须与 `wrangler.jsonc` 的 `name` 一致，否则构建报错 |
-| 构建命令 | `npm run build` | 默认命令即可；Nitro 会生成 `.output` 和 Wrangler 重定向配置 |
-| 部署命令 | `npx wrangler deploy` | 默认命令即可；在根目录执行，通过重定向配置读取 `.output/server/wrangler.json` |
-| 预览命令 | `npx wrangler versions upload` | **建议替换默认的 `npx wrangler preview`**（原因见下方说明） |
-| 路径（高级设置 → 路径） | `/` 或留空 | 仓库根目录 |
-| API 令牌（高级设置） | 保持自动生成的 `cf-match-rank build token` | 不要手动换成无权限的令牌 |
-| 变量名称（高级设置 → 构建变量） | **留空，不添加** | 这里是 CI 构建变量，不是运行时 `ADMIN_PASSWORD` |
+| 界面字段 | 填写内容 |
+| --- | --- |
+| 项目名称 | `cf-match-rank` |
+| 构建命令 | `npm run build` |
+| 部署命令 | `npx wrangler deploy` |
+| 预览命令 | `npx wrangler versions upload`（若不需要非 main 分支预览，也可在构建设置里直接关闭预览构建） |
+| 路径（高级设置） | `/` 或留空 |
+| API 令牌（高级设置） | 保持自动生成的 `cf-match-rank build token` |
+| 变量名称（高级设置 → 构建变量） | 留空，不添加 |
 
-**为什么预览命令改为 `npx wrangler versions upload`？**
-默认的 `npx wrangler preview` 属于新版 Worker Previews，官方明确其**不继承生产环境的 D1 绑定和 Secret**，且需要 `database_id`。改成 `npx wrangler versions upload` 后会生成版本预览链接（Version URL），并直接继承生产 Worker 已绑定的 `DB` 和 `ADMIN_PASSWORD`。
-注意：该命令要求 Worker 已至少成功部署过一次（请先确认 `main` 生产分支首次构建成功）；预览链接直接操作绑定的 `DB` 数据库，不要在预览环境乱改生产数据。
+保存后触发部署即可。部署命令就是标准的 `npx wrangler deploy`，没有任何特殊参数；日志里不会再出现 `Provisioning DB` 或 `Creating new D1 Database`，只会保留你手动绑好的 `DB`。
 
-### 5. 验证并绑定域名
+### 4. 验证并绑定域名
 
 先通过 `workers.dev` 检查前台数据、球员详情、后台登录（依赖 `ADMIN_PASSWORD`）和 CSV 导出，再绑定域名。
 
-### 6. 命令行部署（可选）
+### 5. 命令行部署（可选）
 
-在 Worker 已通过后台配置 `DB` 和 `ADMIN_PASSWORD` 后，可直接运行：
+在 Worker 已通过后台手动绑定 `DB` 并配置好 `ADMIN_PASSWORD` 后：
 
 ```bash
 npx wrangler login
 npm run deploy
 ```
 
-`npm run deploy` 等价于 `npm run build && wrangler deploy`，部署会继承现有 `DB` 绑定，不需要传入数据库 ID。
+`npm run deploy` 等价于 `npm run build && wrangler deploy`。
 
 ## 部署到 Cloudflare Pages（备选方案）
 
@@ -173,7 +169,7 @@ npm run deploy:pages -- --project-name <你的Pages项目名>
 | `npm run build` | Workers 生产构建（默认预设 `cloudflare_module`） |
 | `npm run build:pages` | Pages 生产构建（预设 `cloudflare_pages`，输出 `dist`） |
 | `npm run preview` | 使用独立本地 D1 运行 Workers 构建产物 |
-| `npm run deploy` | 构建并使用根目录 `wrangler deploy` 部署 Workers |
+| `npm run deploy` | 构建并用 `wrangler deploy` 部署 Workers |
 | `npm run deploy:pages` | 构建 Pages 产物并通过 `wrangler pages deploy dist` 直传 |
 | `npm run typecheck` | Nuxt/Vue/服务端类型检查 |
 | `npm run test:unit` | 单元测试 |
@@ -192,5 +188,5 @@ shared/                 # Drizzle Schema、排名与赛季共享逻辑
 migrations/             # 本地或全新数据库初始化 SQL
 tests/unit/             # 纯逻辑单元测试
 tests/workers/          # 真实 Workers 集成测试及独立本地配置
-wrangler.jsonc          # 生产 Workers 配置，仅声明 DB 绑定名
+wrangler.jsonc          # 生产 Workers 配置（不声明 D1，仅保留后台手动绑定的 D1）
 ```
