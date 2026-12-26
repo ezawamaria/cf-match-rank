@@ -1,0 +1,22 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "cf-match-rank-local",
+  "main": "../../.output/server/index.mjs",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": ["no_nodejs_compat_v2"],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "../../.output/public"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cf-match-rank-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../../migrations"
+    }
+  ]
+}
