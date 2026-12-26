@@ -1,8 +1,8 @@
 import { createError, defineEventHandler, readFormData } from 'h3';
 import { inArray, sql } from 'drizzle-orm';
-import { matches } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
+import { matches } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
 
 /**
  * 按筛选条件批量删除比赛记录。

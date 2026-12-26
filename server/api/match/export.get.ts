@@ -1,6 +1,6 @@
 import { defineEventHandler, getQuery, setHeaders } from 'h3';
-import { loadState } from '~/server/utils/state';
-import { checkAuth } from '~/server/utils/auth';
+import { loadState } from '~~/server/utils/state';
+import { checkAuth } from '~~/server/utils/auth';
 
 /**
  * 导出比赛记录为 CSV 文件，供后台下载归档。

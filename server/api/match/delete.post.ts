@@ -1,8 +1,8 @@
 import { createError, defineEventHandler, readFormData } from 'h3';
 import { sql } from 'drizzle-orm';
-import { matches } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
+import { matches } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
 
 /**
  * 按比赛 ID 删除单条记录。

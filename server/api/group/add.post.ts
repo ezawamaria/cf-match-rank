@@ -1,8 +1,8 @@
 import { createError, defineEventHandler, readFormData } from 'h3';
-import { settings } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
-import { loadState } from '~/server/utils/state';
+import { settings } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
+import { loadState } from '~~/server/utils/state';
 
 /**
  * 新增组别并写回 settings 表中的 groups 配置。

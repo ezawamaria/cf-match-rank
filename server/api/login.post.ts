@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, getRequestURL, readFormData, sendRedirect, setCookie } from 'h3';
-import { getAdminPassword } from '~/server/utils/auth';
+import { getAdminPassword } from '~~/server/utils/auth';
 
 /**
  * 管理端登录接口。
@@ -8,7 +8,7 @@ import { getAdminPassword } from '~/server/utils/auth';
 export default defineEventHandler(async (event) => {
   const formData = await readFormData(event);
   const password = formData.get('password')?.toString() || '';
-  const adminPassword = getAdminPassword();
+  const adminPassword = getAdminPassword(event);
 
     // 校验通过：写入登录 Cookie 并跳转后台。
   if (password === adminPassword) {

@@ -1,9 +1,9 @@
 import { createError, defineEventHandler, readFormData } from 'h3';
 import { inArray } from 'drizzle-orm';
-import { players } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
-import { loadState } from '~/server/utils/state';
+import { players } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
+import { loadState } from '~~/server/utils/state';
 
 /**
  * 批量覆盖指定球员的所属组别。

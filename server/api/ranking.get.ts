@@ -1,5 +1,5 @@
-import { defineCachedEventHandler } from '#imports';
-import { calculateStandings, loadState } from '~/server/utils/state';
+import { defineCachedEventHandler } from 'nitropack/runtime';
+import { calculateStandings, loadState } from '~~/server/utils/state';
 
 /**
  * 返回排行榜数据，并开启短时缓存（SWR）。

@@ -1,9 +1,8 @@
-// 中文注释说明：该配置文件用于项目构建/数据库生成流程。
-import type { Config } from 'drizzle-kit';
+import { defineConfig } from 'drizzle-kit'
 
-export default {
+export default defineConfig({
   schema: './shared/database/schema.ts',
   out: './drizzle',
   driver: 'd1-http',
   dialect: 'sqlite',
-} satisfies Config;
+})

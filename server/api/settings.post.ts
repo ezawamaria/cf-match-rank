@@ -1,8 +1,8 @@
 import { defineEventHandler, readFormData } from 'h3';
-import { settings } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
-import { loadState } from '~/server/utils/state';
+import { settings } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
+import { loadState } from '~~/server/utils/state';
 
 /**
  * 更新全局站点配置（标题、公告、背景图、站点图标）。

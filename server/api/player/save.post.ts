@@ -1,8 +1,8 @@
 import { createError, defineEventHandler, readFormData } from 'h3';
 import { sql } from 'drizzle-orm';
-import { players } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
+import { players } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
 
 /**
  * 新增或更新球员信息。

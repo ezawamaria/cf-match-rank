@@ -1,8 +1,8 @@
 import { createError, defineEventHandler, readFormData } from 'h3';
 import { sql } from 'drizzle-orm';
-import { matches, players } from '~/shared/database/schema';
-import { checkAuth } from '~/server/utils/auth';
-import { useDb } from '~/server/utils/db';
+import { matches, players } from '#shared/database/schema';
+import { checkAuth } from '~~/server/utils/auth';
+import { useDb } from '~~/server/utils/db';
 
 /**
  * 删除球员并清理其相关比赛。

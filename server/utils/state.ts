@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { matches, players, settings } from '~/shared/database/schema';
-import { buildStandings, DEFAULT_RANKING_RULES, type RankingRule, type RankingRuleEnabled } from '~/shared/utils/ranking';
-import { applySeasonFilter, type SeasonSettings } from '~/shared/utils/season';
-import { useDb } from '~/server/utils/db';
+import type { H3Event } from 'h3';
+import { matches, players, settings } from '#shared/database/schema';
+import { buildStandings, DEFAULT_RANKING_RULES, type RankingRule, type RankingRuleEnabled } from '#shared/utils/ranking';
+import { applySeasonFilter, type SeasonSettings } from '#shared/utils/season';
+import { useDb } from '~~/server/utils/db';
 
 /**
  * 系统默认数据。
@@ -42,7 +43,7 @@ export type AppDbState = typeof DEFAULT_DATA;
 /**
  * 读取数据库并拼装前端所需的应用状态结构。
  */
-export async function loadState(event: any): Promise<AppDbState> {
+export async function loadState(event: H3Event): Promise<AppDbState> {
   const db = useDb(event);
 
   const [allPlayers, allMatches, allSettings] = await Promise.all([
@@ -97,7 +98,7 @@ export async function loadState(event: any): Promise<AppDbState> {
 /**
  * 向空库写入最小可用默认数据。
  */
-async function seedDefaultData(event: any) {
+async function seedDefaultData(event: H3Event) {
   const db = useDb(event);
 
   await db

@@ -1,34 +1,43 @@
 {
   "name": "tennis-rank-edge",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
   "scripts": {
-    "build": "nuxt build",
     "dev": "nuxt dev",
-    "generate": "nuxt generate",
-    "preview": "nuxt preview",
+    "build": "nuxt build",
+    "preview": "wrangler --cwd .output dev",
+    "deploy": "npm run build && wrangler --cwd .output deploy",
+    "typecheck": "nuxt typecheck",
+    "test": "npm run test:unit && npm run test:workers",
+    "test:unit": "vitest run",
+    "test:workers": "node tests/workers/run.mjs",
     "db:generate": "drizzle-kit generate",
-    "db:push:local": "wrangler d1 migrations apply tennis-rank-db --local",
-    "db:push:remote": "wrangler d1 migrations apply tennis-rank-db --remote"
+    "db:migrate:local": "wrangler d1 migrations apply tennis-rank-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply tennis-rank-db --remote",
+    "cf-typegen": "wrangler types"
   },
   "dependencies": {
-    "nuxt": "^3.10.0",
-    "vue": "^3.4.0",
-    "vue-router": "^4.0.0",
-    "drizzle-orm": "^0.30.0",
-    "@pinia/nuxt": "^0.5.1",
-    "pinia": "^2.1.7",
-    "clsx": "^2.1.0",
-    "tailwind-merge": "^2.2.0",
-    "lucide-vue-next": "^0.330.0",
-    "date-fns": "^3.3.0",
-    "@vueuse/core": "^10.9.0"
+    "drizzle-orm": "^0.45.4",
+    "flatpickr": "^4.6.13",
+    "h3": "^1.15.11",
+    "@lucide/vue": "^1.96.0",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
-    "@nuxtjs/tailwindcss": "^6.11.0",
-    "@cloudflare/workers-types": "^4.20240208.0",
-    "drizzle-kit": "^0.20.14",
-    "typescript": "^5.3.3",
-    "wrangler": "^3.30.0"
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.5",
+    "wrangler": "^4.177.0"
   }
 }
