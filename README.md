@@ -18,9 +18,24 @@
 - 保留原 `/api/*` 路径、FormData 字段、响应结构和 `auth` Cookie。
 - 保留现有积分、胜平负、净胜分、相互战绩排序逻辑。
 - 保留标题、公告、背景图 URL、favicon、排行榜规则和赛季设置。
-- 使用原 D1 时，数据库名与绑定分别为 `tennis-rank-db`、`DB`，不需要迁出或重建数据。
+- 生产环境只约定 D1 绑定名 `DB`，可在 Cloudflare 后台选择原数据库或新数据库，不在仓库中保存数据库名称或 ID。
+- 使用原 D1 时不需要迁出、重建或重新初始化数据。
 
 完整实施和校验方案见 [`docs/REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md)。
+
+## D1 绑定方式
+
+根目录 `wrangler.jsonc` 仅声明：
+
+```json
+{
+  "d1_databases": [{ "binding": "DB" }]
+}
+```
+
+Cloudflare 会在后续部署中继承 Worker 已有的 `DB` 绑定，因此可直接在后台切换所连接的数据库，无需修改代码或配置环境变量。全新 Worker 如果尚未绑定 D1，当前 Wrangler 也支持在首次部署时自动创建。
+
+本地测试使用独立的 `tests/workers/wrangler.local.jsonc`。其中的数据库名称和全零 UUID 只用于本地模拟 D1，与生产资源无关。
 
 ## 本地开发
 
@@ -28,25 +43,20 @@
 
 ```bash
 npm ci
-cp .env.example .env
 cp .dev.vars.example .dev.vars
 ```
 
-在 `.env` 中设置 D1 Database ID。仅做本地开发时可使用任意格式正确的 UUID；远程操作必须使用真实 ID。在 `.dev.vars` 中设置本地 `ADMIN_PASSWORD`。
+在 `.dev.vars` 中设置本地 `ADMIN_PASSWORD`。
 
-初始化本地 D1 并启动开发服务：
+初始化本地 D1，构建并启动完整 Workers 预览：
 
 ```bash
 npm run db:migrate:local
-npm run dev
-```
-
-以真实 Workers 构建产物预览：
-
-```bash
 npm run build
 npm run preview
 ```
+
+本地数据库默认保存在 `.wrangler/state`，不会连接远程数据库。仅开发前端时也可以运行 `npm run dev`。
 
 ## 测试
 
@@ -61,51 +71,65 @@ npm run test:unit
 npm run test:workers
 ```
 
-集成测试只使用 `.wrangler/integration` 下的本地模拟 D1，不连接远程数据库，也不需要 Cloudflare 登录。它会验证 SSR、空库初始化、鉴权、球员/组别/比赛增删改、排行榜、网站与规则设置、CSV 导出和删除一致性。
+集成测试只使用 `.wrangler/integration` 下的本地模拟 D1，不需要 Cloudflare 登录、数据库 ID 或生产环境变量。它会验证 SSR、空库默认数据、鉴权、球员/组别/比赛增删改、排行榜、网站与规则设置、CSV 导出和删除一致性。
 
-## 通过 GitHub 部署到 Cloudflare Workers
+## 在 Cloudflare 后台部署
 
-### 1. 创建 Workers 项目并连接仓库
+### 1. 准备 D1
 
-在 Cloudflare Dashboard 的 **Workers & Pages → Create application → Workers → Import a repository** 中选择本仓库。
+可以直接选择现有 `tennis-rank-db`，也可以新建 D1：
 
-构建设置：
+- **原数据库**：直接使用，不执行初始化迁移。
+- **全新数据库**：在 D1 Console 中执行一次 `migrations/0001_initial_schema.sql`，只用于创建空库结构。
 
-- **Node version**：`24`
-- **Build command**：`npm ci && npm run build`
-- **Deploy command**：`npx wrangler --cwd .output deploy`
+现有数据结构继续作为兼容契约，本次没有为追求“升级”而重写表结构。
 
-Nuxt 会在 `.output/server/wrangler.json` 生成最终 Worker 入口与静态资源配置，Wrangler 自动合并根目录 `wrangler.jsonc` 中的 D1 绑定。
+### 2. 创建 Worker 并绑定 D1
 
-### 2. 配置变量与 Secret
+在 **Workers & Pages** 创建名为 `cf-match-rank` 的 Worker，然后进入 **Settings → Bindings**：
 
-在 Workers 的构建设置和环境变量中配置：
+1. 添加 **D1 database** 绑定。
+2. Variable name 填写 `DB`。
+3. 在下拉列表选择原数据库或新数据库。
+
+Worker 名称必须与 `wrangler.jsonc` 一致，绑定名称必须是大写 `DB`。
+
+### 3. 配置唯一 Secret
+
+进入 **Settings → Variables and Secrets**，添加：
 
 | 名称 | 类型 | 值 |
 | --- | --- | --- |
-| `NODE_VERSION` | 构建变量 | `24` |
-| `CLOUDFLARE_D1_DATABASE_ID` | 构建/部署变量 | 原 `tennis-rank-db` 的 Database ID |
-| `ADMIN_PASSWORD` | Runtime Secret | 原后台管理员口令 |
+| `ADMIN_PASSWORD` | Secret | 后台管理员口令 |
 
-实际数据库 ID 和密码不得提交到 Git。根目录 `wrangler.jsonc` 通过 `${CLOUDFLARE_D1_DATABASE_ID}` 读取数据库 ID。
+不需要配置 `CLOUDFLARE_D1_DATABASE_ID`、`NODE_VERSION` 或其他应用变量。仓库根目录的 `.nvmrc` 已声明 Node 24。
 
-### 3. 预览并切换域名
+### 4. 连接 GitHub 仓库
 
-先使用 Preview URL 或 `workers.dev` 验证前台、API 和后台。确认数据读取正常后，再把原域名绑定到新 Workers。
+进入 **Settings → Builds → Connect**，选择本仓库，生产分支使用 `main`：
 
-**原 D1 已有数据时不要重新初始化，也不需要执行本仓库的初始化迁移。** `migrations/0001_initial_schema.sql` 用于本地测试或全新数据库。只有确认线上结构后，才可手工执行远程迁移：
+- **Root directory**：留空。
+- **Build command**：`npm ci && npm run build`。
+- **Deploy command**：`npx wrangler --cwd .output deploy`。
+
+不需要添加构建变量。Nuxt 会在 `.output` 生成 Worker 入口和静态资源；部署时只继承后台名为 `DB` 的 D1 绑定。
+
+### 5. 验证并绑定域名
+
+先通过 `workers.dev` 或 Preview URL 检查前台数据、球员详情、后台登录和 CSV 导出，再绑定域名。
+
+注意：如果 Preview 也继承生产 `DB` 绑定，预览中的增删改会直接影响该数据库，不要随意写入测试数据。
+
+### 6. 命令行部署（可选）
+
+在 Worker 已通过后台配置 `DB` 和 `ADMIN_PASSWORD` 后，可直接运行：
 
 ```bash
-npm run db:migrate:remote
-```
-
-### 4. 命令行部署（可选）
-
-```bash
-export CLOUDFLARE_D1_DATABASE_ID="原 D1 Database ID"
 npx wrangler login
 npm run deploy
 ```
+
+部署会继承现有 `DB` 绑定，不需要传入数据库 ID。
 
 ## 常用脚本
 
@@ -113,13 +137,13 @@ npm run deploy
 | --- | --- |
 | `npm run dev` | Nuxt 开发服务 |
 | `npm run build` | Workers 生产构建 |
-| `npm run preview` | 本地运行 Workers 构建产物 |
+| `npm run preview` | 使用独立本地 D1 运行 Workers 构建产物 |
 | `npm run deploy` | 构建并部署 Workers |
 | `npm run typecheck` | Nuxt/Vue/服务端类型检查 |
 | `npm run test:unit` | 单元测试 |
 | `npm run test:workers` | Workers + 本地 D1 集成测试 |
 | `npm run db:generate` | 根据 Drizzle Schema 生成新的 SQL 草案 |
-| `npm run db:migrate:local` | 应用本地初始化/迁移 |
+| `npm run db:migrate:local` | 初始化独立本地 D1 |
 | `npm run cf-typegen` | 生成 Cloudflare 绑定类型 |
 
 ## 目录结构
@@ -129,8 +153,8 @@ app/                    # Nuxt 4 应用、页面、组件和样式
 server/api/             # 公开与后台 API
 server/utils/           # 鉴权、D1、应用状态
 shared/                 # Drizzle Schema、排名与赛季共享逻辑
-migrations/             # 本地/新库初始化 SQL
+migrations/             # 本地或全新数据库初始化 SQL
 tests/unit/             # 纯逻辑单元测试
-tests/workers/          # 真实 Workers 集成测试
-wrangler.jsonc          # Workers 与 D1 配置
+tests/workers/          # 真实 Workers 集成测试及独立本地配置
+wrangler.jsonc          # 生产 Workers 配置，仅声明 DB 绑定名
 ```

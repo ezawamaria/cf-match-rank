@@ -10,10 +10,7 @@
   },
   "d1_databases": [
     {
-      "binding": "DB",
-      "database_name": "tennis-rank-db",
-      "database_id": "${CLOUDFLARE_D1_DATABASE_ID}",
-      "migrations_dir": "migrations"
+      "binding": "DB"
     }
   ]
 }

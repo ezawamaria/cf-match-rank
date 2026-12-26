@@ -4,7 +4,7 @@
 
 本次直接将项目从 **Nuxt 3 + Tailwind 3 + Cloudflare Pages** 重构为 **Nuxt 4 + Tailwind 4 + Cloudflare Workers Static Assets**，通过 Workers Builds 连接 GitHub 仓库部署。
 
-本次不保留 Pages 兼容构建，不引入新的应用框架，不更换数据库，不改变现有产品功能、路由、API、管理员登录方式及网站视觉设计。线上继续使用原域名、原 D1 数据库和 `DB` 绑定。
+本次不保留 Pages 兼容构建，不引入新的应用框架，不改变现有产品功能、路由、API、管理员登录方式及网站视觉设计。线上通过名称为 `DB` 的运行时绑定连接 Cloudflare 后台选择的原 D1 或全新 D1，仓库不固定数据库名称或 ID。
 
 ## 2. 已完成的现状校验
 
@@ -32,7 +32,7 @@
 - 保留 `/api/data`、`/api/ranking`、`/api/login` 以及 `group`、`match`、`player`、`rules`、`settings` 下所有现有端点。
 - 保留 FormData 字段、响应文本/JSON 结构、状态码、登录跳转和 Cookie 名称。
 - 保留 D1 表名、列名、索引和 `settings`、`players`、`matches` 数据格式。
-- 生产数据库继续使用 `tennis-rank-db`，运行时绑定名继续为 `DB`。
+- 运行时只约定 D1 绑定名 `DB`；可在 Cloudflare 后台选择原 `tennis-rank-db` 或新数据库，数据库名称和 ID 不写入仓库。
 - 本次测试只使用本地 D1；不执行任何远程迁移，不访问生产数据。
 
 ## 4. 目标目录与代码改造
@@ -90,11 +90,12 @@ docs/
 
 - Nitro 使用 `cloudflare_module`，开启 Workers 部署配置生成。
 - Workers 开启 observability、Preview URL。
-- D1 绑定继续为 `DB`，数据库名继续为 `tennis-rank-db`。
-- 数据库 ID 使用 `CLOUDFLARE_D1_DATABASE_ID` 环境变量插值，不把用户实际 ID 写入仓库。
-- `ADMIN_PASSWORD` 通过 Cloudflare Secret 配置，不提交真实值。
+- 生产配置只声明 `DB` 绑定名，不包含数据库名称、数据库 ID 或对应环境变量。
+- Cloudflare 后台可将 `DB` 绑定到原数据库或新数据库；后续部署继承同名绑定。
+- 全新 Worker 未配置绑定时，可使用 Wrangler 4 的 D1 自动创建能力。
+- `ADMIN_PASSWORD` 是唯一需要配置的应用 Secret，通过 Cloudflare Secret 管理，不提交真实值。
 
-新增 `migrations/0001_initial_schema.sql`，只用于本地开发、测试或全新 D1 初始化。采用 `IF NOT EXISTS`，不会在测试流程中连接远程数据库；文档明确禁止在未核验生产结构时直接套用迁移。
+新增 `migrations/0001_initial_schema.sql`，只用于本地开发、测试或全新 D1 初始化。采用 `IF NOT EXISTS`，不会在测试流程中连接远程数据库；原生产 D1 不需要执行该初始化 SQL。独立本地配置 `tests/workers/wrangler.local.jsonc` 使用全零占位 UUID，与生产绑定完全分离。
 
 ## 5. 依赖与脚本
 
@@ -126,7 +127,7 @@ docs/
 
 - `dev`、`build`、`preview`、`deploy`
 - `typecheck`、`test`、`test:unit`、`test:workers`
-- `db:generate`、`db:migrate:local`、`db:migrate:remote`
+- `db:generate`、`db:migrate:local`
 - `cf-typegen`
 
 ## 6. 测试与验收方案
@@ -179,12 +180,13 @@ docs/
 
 ## 8. 合并后的部署要点
 
-1. Workers Builds 连接仓库，Node 版本设为 24。
-2. 构建命令使用 `npm ci && npm run build`，部署命令使用 `npx wrangler --cwd .output deploy`。
-3. 配置 `CLOUDFLARE_D1_DATABASE_ID` 为原 `tennis-rank-db` 的数据库 ID。
-4. 配置 `ADMIN_PASSWORD` Secret，与原后台口令一致。
-5. 先在 Workers Preview/`workers.dev` 验证，再绑定原域名。
-6. 原 D1 已有数据时不需要重新初始化或执行迁移；如需核对 SQL，只进行只读检查。
+1. 在 Cloudflare 后台创建名为 `cf-match-rank` 的 Worker，添加名称为 `DB` 的 D1 绑定并选择原数据库或新数据库。
+2. 在 **Variables and Secrets** 中只配置 `ADMIN_PASSWORD` Secret。
+3. Workers Builds 连接仓库，生产分支使用 `main`；Node 24 由根目录 `.nvmrc` 声明，不需要构建变量。
+4. 构建命令使用 `npm ci && npm run build`，部署命令使用 `npx wrangler --cwd .output deploy`。
+5. 后续部署继承后台 `DB` 绑定，不需要重新填写数据库名称或 ID。
+6. 原 D1 不需要初始化；全新 D1 只在 D1 Console 执行一次 `migrations/0001_initial_schema.sql`。
+7. 先在 Workers Preview/`workers.dev` 验证，再绑定域名。
 
 ## 9. 实施验证记录
 
@@ -193,5 +195,5 @@ docs/
 - 排名与赛季共 18 个单元测试通过。
 - 真实 Workers + 临时本地 D1 共 28 项业务检查通过。
 - Nuxt 4.7.1（Nitro 2.14.0、Vite 8.4.6、Vue 3.5.48）生产构建通过。
-- Wrangler 4.177.0 部署 dry-run 通过，正确识别 Worker、静态资源、`DB` 和运行时管理员 Secret。
+- Wrangler 4.177.0 部署 dry-run 通过；在没有数据库 ID 和构建变量的情况下，正确识别 Worker、静态资源、`DB` 和 `ASSETS` 绑定。
 - 未连接生产 D1，未执行远程迁移，未修改 Cloudflare 项目或域名。

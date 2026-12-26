@@ -10,9 +10,9 @@ const persist = path.join(root, '.wrangler', 'integration')
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
 const password = 'workers-integration-password'
-const databaseId = '00000000-0000-0000-0000-000000000000'
-const env = { ...process.env, CLOUDFLARE_D1_DATABASE_ID: databaseId }
+const env = { ...process.env }
 delete env.ADMIN_PASSWORD
+delete env.CLOUDFLARE_D1_DATABASE_ID
 
 function run(command, args, runEnv = env) {
   return new Promise((resolve, reject) => {
@@ -152,11 +152,15 @@ async function smoke(base) {
 
 if (!process.env.WORKERS_SKIP_BUILD) await run(npm, ['run', 'build'])
 await rm(persist, { recursive: true, force: true })
-await run(npx, ['wrangler', 'd1', 'migrations', 'apply', 'tennis-rank-db', '--local', '--persist-to', persist, '--force'])
+await run(npx, [
+  'wrangler', 'd1', 'migrations', 'apply', 'cf-match-rank-local', '--local',
+  '--config', 'tests/workers/wrangler.local.jsonc', '--persist-to', persist, '--force',
+])
 
 const port = await freePort()
 const server = spawn(npx, [
-  'wrangler', '--cwd', '.output', 'dev', '--ip', '127.0.0.1', '--port', String(port), '--persist-to', persist,
+  'wrangler', 'dev', '--config', 'tests/workers/wrangler.local.jsonc',
+  '--ip', '127.0.0.1', '--port', String(port), '--persist-to', persist,
   '--var', `ADMIN_PASSWORD:${password}`,
 ], { cwd: root, env: { ...env, ADMIN_PASSWORD: password }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' })
 let serverOutput = ''
