@@ -183,10 +183,11 @@ docs/
 1. 在 Cloudflare 后台创建名为 `cf-match-rank` 的 Worker，添加名称为 `DB` 的 D1 绑定并选择原数据库或新数据库。
 2. 在 **Variables and Secrets** 中只配置 `ADMIN_PASSWORD` Secret。
 3. Workers Builds 连接仓库，生产分支使用 `main`；Node 24 由根目录 `.nvmrc` 声明，不需要构建变量。
-4. 构建命令使用 `npm ci && npm run build`，部署命令使用 `npx wrangler --cwd .output deploy`。
-5. 后续部署继承后台 `DB` 绑定，不需要重新填写数据库名称或 ID。
+4. 构建命令使用默认 `npm run build`，部署命令使用默认 `npx wrangler deploy`（在根目录 `/` 执行，自动使用 `.wrangler/deploy/config.json` 重定向到 `.output/server/wrangler.json`），预览命令改为 `npx wrangler versions upload`（继承生产 Worker 的 `DB` 与 Secret；默认 `npx wrangler preview` 不继承生产绑定）。首次需先让生产分支成功 `deploy` 一次，`versions upload` 才能创建版本预览。
+5. 后续部署继承后台 `DB` 绑定，不需要重新填写数据库名称或 ID。Workers Builds 高级设置里的“变量名称”是 CI 构建变量，保持为空。
 6. 原 D1 直接复用；全新 D1 首次访问自动建表并写入默认数据，两者都不需要手工执行 SQL。
-7. 先在 Workers Preview/`workers.dev` 验证，再绑定域名。
+7. 先在 `workers.dev` 验证，再绑定域名。
+8. 若改用 Cloudflare Pages：构建命令填 `npm run build:pages`（`nuxt build --preset cloudflare_pages`），输出目录填 `dist`；Pages 界面没有“部署命令/预览命令”。`nuxt.config.ts` 已仅在非 `cloudflare_pages` 预设时开启 `deployConfig`，防止 Pages 产物内嵌缺少 `database_id` 的 `wrangler.json` 覆盖后台 D1 绑定。Pages 的 `DB` 绑定和 `ADMIN_PASSWORD` Secret 需在 Pages 项目后台单独配置。
 
 ## 9. 实施验证记录
 
