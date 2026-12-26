@@ -35,6 +35,8 @@
 
 Cloudflare 会在后续部署中继承 Worker 已有的 `DB` 绑定，因此可直接在后台切换所连接的数据库，无需修改代码或配置环境变量。全新 Worker 如果尚未绑定 D1，当前 Wrangler 也支持在首次部署时自动创建。
 
+Worker 首次收到动态请求时，会通过 D1 `batch()` 幂等执行 `CREATE TABLE/INDEX IF NOT EXISTS`。全新空库会自动建表并写入默认数据，已有数据库不会清空或重建，不需要手工执行 SQL。
+
 本地测试使用独立的 `tests/workers/wrangler.local.jsonc`。其中的数据库名称和全零 UUID 只用于本地模拟 D1，与生产资源无关。
 
 ## 本地开发
@@ -48,10 +50,9 @@ cp .dev.vars.example .dev.vars
 
 在 `.dev.vars` 中设置本地 `ADMIN_PASSWORD`。
 
-初始化本地 D1，构建并启动完整 Workers 预览：
+构建并启动完整 Workers 预览，首次请求会自动初始化本地空库：
 
 ```bash
-npm run db:migrate:local
 npm run build
 npm run preview
 ```
@@ -64,14 +65,14 @@ npm run preview
 # 类型检查
 npm run typecheck
 
-# 排名与赛季单元测试
+# 排名、赛季与 Schema 一致性单元测试
 npm run test:unit
 
 # 生产构建 + 临时本地 D1 + 真实 Workers 业务回归
 npm run test:workers
 ```
 
-集成测试只使用 `.wrangler/integration` 下的本地模拟 D1，不需要 Cloudflare 登录、数据库 ID 或生产环境变量。它会验证 SSR、空库默认数据、鉴权、球员/组别/比赛增删改、排行榜、网站与规则设置、CSV 导出和删除一致性。
+集成测试只使用 `.wrangler/integration` 下的本地模拟 D1，不需要 Cloudflare 登录、数据库 ID 或生产环境变量。测试从**完全无表、未执行任何迁移**的数据库启动，验证自动建表和默认数据，再检查 SSR、鉴权、球员/组别/比赛增删改、排行榜、网站与规则设置、CSV 导出和删除一致性。
 
 ## 在 Cloudflare 后台部署
 
@@ -79,8 +80,8 @@ npm run test:workers
 
 可以直接选择现有 `tennis-rank-db`，也可以新建 D1：
 
-- **原数据库**：直接使用，不执行初始化迁移。
-- **全新数据库**：在 D1 Console 中执行一次 `migrations/0001_initial_schema.sql`，只用于创建空库结构。
+- **原数据库**：直接使用，不清空、不重建数据。
+- **全新数据库**：绑定后首次访问自动建表并写入默认数据，不需要在 D1 Console 手工执行 SQL。
 
 现有数据结构继续作为兼容契约，本次没有为追求“升级”而重写表结构。
 

@@ -115,7 +115,7 @@ async function seedDefaultData(event: H3Event) {
       name: player.name,
       groups: player.groups,
       createdAt: new Date(),
-    });
+    }).onConflictDoNothing();
   }
 }
 

@@ -95,7 +95,7 @@ docs/
 - 全新 Worker 未配置绑定时，可使用 Wrangler 4 的 D1 自动创建能力。
 - `ADMIN_PASSWORD` 是唯一需要配置的应用 Secret，通过 Cloudflare Secret 管理，不提交真实值。
 
-新增 `migrations/0001_initial_schema.sql`，只用于本地开发、测试或全新 D1 初始化。采用 `IF NOT EXISTS`，不会在测试流程中连接远程数据库；原生产 D1 不需要执行该初始化 SQL。独立本地配置 `tests/workers/wrangler.local.jsonc` 使用全零占位 UUID，与生产绑定完全分离。
+新增 `migrations/0001_initial_schema.sql` 作为可选手工初始化参考；运行时同源 DDL 位于 `shared/database/bootstrap.ts`，由 `server/middleware/00.database.ts` 在首次动态请求时通过 D1 `batch()` 幂等执行。全新空库自动建表和写入默认数据，已有数据库不会清空或重建。单元测试校验运行时 DDL 与迁移文件一致；独立本地配置 `tests/workers/wrangler.local.jsonc` 使用全零占位 UUID，与生产绑定完全分离。
 
 ## 5. 依赖与脚本
 
@@ -155,7 +155,7 @@ docs/
 在临时本地 D1 和真实 Workers 构建产物上验证：
 
 - 首页、球员详情、后台 SSR 页面可访问。
-- 空库自动初始化默认数据。
+- 从完全无表、未执行任何迁移的 D1 启动，自动建表并初始化默认数据。
 - 未授权管理接口返回 401，错误密码返回 403。
 - 正确口令登录、Cookie 写入和后台跳转。
 - 新增组别、球员、比赛，读取排行榜并核对结果。
@@ -185,15 +185,15 @@ docs/
 3. Workers Builds 连接仓库，生产分支使用 `main`；Node 24 由根目录 `.nvmrc` 声明，不需要构建变量。
 4. 构建命令使用 `npm ci && npm run build`，部署命令使用 `npx wrangler --cwd .output deploy`。
 5. 后续部署继承后台 `DB` 绑定，不需要重新填写数据库名称或 ID。
-6. 原 D1 不需要初始化；全新 D1 只在 D1 Console 执行一次 `migrations/0001_initial_schema.sql`。
+6. 原 D1 直接复用；全新 D1 首次访问自动建表并写入默认数据，两者都不需要手工执行 SQL。
 7. 先在 Workers Preview/`workers.dev` 验证，再绑定域名。
 
 ## 9. 实施验证记录
 
 - 验证运行时：Node.js 24.24.0。
 - Nuxt/Vue/服务端 TypeScript 检查通过。
-- 排名与赛季共 18 个单元测试通过。
-- 真实 Workers + 临时本地 D1 共 28 项业务检查通过。
+- 排名、赛季与 Schema 一致性共 19 个单元测试通过。
+- 真实 Workers + 临时本地 D1 共 28 项业务检查通过；测试从完全无表数据库启动，全程不预执行迁移。
 - Nuxt 4.7.1（Nitro 2.14.0、Vite 8.4.6、Vue 3.5.48）生产构建通过。
 - Wrangler 4.177.0 部署 dry-run 通过；在没有数据库 ID 和构建变量的情况下，正确识别 Worker、静态资源、`DB` 和 `ASSETS` 绑定。
 - 未连接生产 D1，未执行远程迁移，未修改 Cloudflare 项目或域名。

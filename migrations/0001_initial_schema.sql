@@ -1,5 +1,5 @@
 -- 本地开发、集成测试及全新 D1 的初始化结构。
--- 已有生产数据库不需要重复初始化；应用运行不会自动执行本文件。
+-- Worker 首次请求会幂等执行等价 DDL；已有生产数据库不需要手工执行。
 CREATE TABLE IF NOT EXISTS `settings` (
   `key` text PRIMARY KEY NOT NULL,
   `value` text NOT NULL
