@@ -4,13 +4,14 @@
   "compatibility_date": "2026-12-26",
   "workers_dev": true,
   "preview_urls": true,
-  "previews": {},
   "observability": {
     "enabled": true
   },
-  "d1_databases": [
-    {
-      "binding": "DB"
+  "unsafe": {
+    "metadata": {
+      // 不在配置中声明 D1：部署时不做自动建库、自动绑定或继承校验，
+      // 只在上传元数据中声明保留已有的 D1 类型绑定（后台手动绑定的 DB）。
+      "keep_bindings": ["d1"]
     }
-  ]
+  }
 }
